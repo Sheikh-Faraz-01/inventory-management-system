@@ -46,7 +46,6 @@ export const parseCSV = (fileBuffer) => {
     bom: true,
     skip_empty_lines: true,
     trim: true,
-    relax_column_count: true,
   });
 
   if (rows.length < 2) {
