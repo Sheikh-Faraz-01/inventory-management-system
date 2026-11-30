@@ -10,6 +10,7 @@ import {
   type ColDef,
   type CellValueChangedEvent,
   type SelectionChangedEvent,
+  type RowStyle,
 } from "ag-grid-community";
 
 import type { InventoryRecord, ImportSession } from "../types/inventory";
@@ -136,16 +137,16 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
         filter: true,
         valueGetter: (params) =>
             params.data?.validationErrors.length || 0,
-        cellStyle: (params) =>
-            params.value > 0
-            ? { color: "#dc2626", fontWeight: "bold" }
-            : { color: "#15803d" },
+        cellStyle: (params) => ({
+          color: params.value > 0 ? "#dc2626" : "#15803d",
+          fontWeight: params.value > 0 ? "bold" : "normal",
+        }),
         },
     ],
     []
   );
 
-  const defaultColDef = useMemo<ColDef>(
+  const defaultColDef = useMemo<ColDef<InventoryRecord>>(
     () => ({
       editable: (params) => params.data?.action !== "deleted",
       sortable: true,
@@ -684,7 +685,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
           getRowId={(params) => params.data.rowId}
           onCellValueChanged={onCellValueChanged}
           onSelectionChanged={onSelectionChanged}
-          getRowStyle={(params) => {
+          getRowStyle={(params): RowStyle | undefined => {
             if (params.data?.action === "deleted") return { background: "#fee2e2", color: "#991b1b" };
             if (params.data?.action === "new") return { background: "#eff6ff", borderLeft: "3px solid #3b82f6" };
             if (params.data?.action === "modified") return { background: "#fffbeb", borderLeft: "3px solid #f59e0b" };
