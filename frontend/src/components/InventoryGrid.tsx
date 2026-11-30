@@ -1,4 +1,8 @@
 import { useMemo, useState } from "react";
+import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
+import { Card } from "./ui/card";
+import { useToast } from "./ui/toaster";
 import { AgGridReact } from "ag-grid-react";
 import {
   AllCommunityModule,
@@ -55,6 +59,7 @@ const emptyRecord = (): InventoryRecord => ({
 });
 
 export default function InventoryGrid({ session }: InventoryGridProps) {
+  const { toast } = useToast();
   const [rows, setRows] = useState<InventoryRecord[]>(session.records);
   
   const [savedRows, setSavedRows] = useState<InventoryRecord[]>(
@@ -335,10 +340,11 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
       setDirtyRows(new Map());
 
       setMessage("All changes saved successfully.");
+      toast({ title: "Changes saved", description: "Your staged inventory updates are saved.", variant: "success" });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to save changes."
-      );
+      const message = err instanceof Error ? err.message : "Failed to save changes.";
+      setError(message);
+      toast({ title: "Could not save changes", description: message, variant: "error" });
     } finally {
       setIsSaving(false);
     }
@@ -388,6 +394,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
   const handleValidate = async () => {
     if (dirtyRows.size > 0) {
         setError("Please save your changes before validating.");
+        toast({ title: "Save changes first", description: "Your staged edits must be saved before validation.", variant: "error" });
         return;
     }
 
@@ -408,10 +415,11 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
         });
 
         setMessage(result.message);
+        toast({ title: "Validation complete", description: result.message, variant: result.data.invalidRecords > 0 ? "error" : "success" });
     } catch (err) {
-        setError(
-        err instanceof Error ? err.message : "Validation failed."
-        );
+        const message = err instanceof Error ? err.message : "Validation failed.";
+        setError(message);
+        toast({ title: "Validation failed", description: message, variant: "error" });
     } finally {
         setIsValidating(false);
     }
@@ -429,6 +437,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
             setImportSummary(result.summary);
             setShowFinalizeReview(true);
             setMessage("");
+            toast({ title: "Import is ready", description: "Review the summary before finalizing.", variant: "success" });
         } catch (error) {
             setMessage(
             error instanceof Error ? error.message : "Failed to review import."
@@ -445,6 +454,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
             setIsFinalized(true);
             setShowFinalizeReview(false);
             setMessage(result.message);
+            toast({ title: "Import finalized", description: result.message, variant: "success" });
         } catch (error) {
             setMessage(
             error instanceof Error ? error.message : "Failed to finalize import."
@@ -456,32 +466,30 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
 
 
   return (
-    <section className="grid-section">
-      <div className="grid-toolbar">
+    <section className="space-y-5">
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div>
-          <h2>Inventory spreadsheet</h2>
-          <p className="muted">
+          <h2 className="text-base font-semibold tracking-tight text-slate-950">Inventory spreadsheet</h2>
+          <p className="mt-1 text-sm text-slate-500">
             {visibleRecords.length} active rows · {dirtyRows.size} unsaved changes
           </p>
         </div>
 
-        <button
-          className="primary-button"
+        <Button
           disabled={dirtyRows.size === 0 || isSaving}
           onClick={handleSave}
         >
           {isSaving ? "Saving..." : "Save changes"}
-        </button>
+        </Button>
 
-        <button
-          className="secondary-button"
+        <Button variant="outline"
           disabled={isValidating || isSaving || dirtyRows.size > 0}
           onClick={handleValidate}
         >
           {isValidating ? "Validating..." : "Validate records"}
         </button>
 
-        <button
+        <Button variant="default"
             onClick={handleReviewFinalization}
             disabled={
                 !validationSummary ||
@@ -498,26 +506,26 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
       </div>
 
       {validationSummary && (
-        <div className="validation-summary">
-            <div className="validation-stat">
+        <div className="grid gap-3 sm:grid-cols-3">
+            <Card className="p-4 shadow-none"><div className="text-xs font-medium text-slate-500">
             Total records
-            <strong>{validationSummary.totalRecords}</strong>
+            <strong className="mt-2 block text-2xl font-semibold text-slate-950">{validationSummary.totalRecords}</strong></div></Card>
             </div>
 
-            <div className="validation-stat valid">
+            <Card className="p-4 shadow-none"><div className="text-xs font-medium text-slate-500">
             Valid records
-            <strong>{validationSummary.validRecords}</strong>
+            <strong className="mt-2 block text-2xl font-semibold text-emerald-700">{validationSummary.validRecords}</strong></div></Card>
             </div>
 
-            <div className="validation-stat invalid">
+            <Card className="p-4 shadow-none"><div className="text-xs font-medium text-slate-500">
             Invalid records
-            <strong>{validationSummary.invalidRecords}</strong>
+            <strong className="mt-2 block text-2xl font-semibold text-red-700">{validationSummary.invalidRecords}</strong></div></Card>
             </div>
         </div>
       )}
 
       {validationSummary && validationSummary.invalidRecords > 0 && (
-        <div className="validation-error-list">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
             <strong>Please correct the following issues:</strong>
 
             <ul>
@@ -536,7 +544,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
 
 
       {showFinalizeReview && importSummary && (
-        <div className="finalize-review">
+        <Card className="p-5 sm:p-6">
             <h3>Review Import</h3>
 
             <p>Please review these changes before applying them to your inventory.</p>
@@ -574,45 +582,43 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
             </div>
 
             <div className="finalize-actions">
-            <button
+            <Button variant="outline"
                 onClick={() => setShowFinalizeReview(false)}
                 disabled={isFinalizing}
             >
                 Go Back
             </button>
 
-            <button
+            <Button
                 onClick={handleFinalize}
                 disabled={isFinalizing || importSummary.invalidRecords > 0}
             >
                 {isFinalizing ? "Finalizing..." : "Confirm & Finalize"}
             </button>
             </div>
-        </div>
+        </Card>
         )}
 
         {isFinalized && (
-            <div className="finalized-message">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
                 <h3>Import Completed Successfully</h3>
                 <p>Your changes have been applied to the inventory.</p>
             </div>
         )}
 
-      <div className="row-actions">
-        <button className="secondary-button" onClick={handleAddRow}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={handleAddRow}>
           + Add row
         </button>
 
-        <button
-          className="secondary-button"
+        <Button variant="outline" size="sm"
           disabled={selectedRows.length !== 1}
           onClick={handleDuplicateRow}
         >
           Duplicate selected
         </button>
 
-        <button
-          className="danger-button"
+        <Button variant="destructive" size="sm"
           disabled={selectedRows.length === 0}
           onClick={handleDeleteRows}
         >
@@ -620,10 +626,11 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
         </button>
       </div>
 
-      <div className="bulk-edit-toolbar">
-        <strong>Bulk edit selected rows</strong>
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:flex-wrap sm:items-center">
+        <strong className="mr-1 text-sm font-semibold text-slate-700">Bulk edit selected rows</strong>
 
         <select
+          className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:ring-4 focus:ring-slate-100"
           value={bulkField}
           onChange={(event) =>
             setBulkField(event.target.value as EditableField)
@@ -638,6 +645,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
 
         {bulkField === "status" ? (
           <select
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:ring-4 focus:ring-slate-100"
             value={bulkValue}
             onChange={(event) => setBulkValue(event.target.value)}
           >
@@ -647,14 +655,14 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
           </select>
         ) : (
           <input
+            className="h-9 min-w-40 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none placeholder:text-slate-400 focus:ring-4 focus:ring-slate-100"
             value={bulkValue}
             onChange={(event) => setBulkValue(event.target.value)}
             placeholder="Enter value"
           />
         )}
 
-        <button
-          className="secondary-button"
+        <Button variant="outline" size="sm"
           disabled={
             selectedRows.length === 0 ||
             !bulkValue.trim()
@@ -665,10 +673,10 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
         </button>
       </div>
 
-      {message && <p className="success-message">{message}</p>}
-      {error && <p className="error-message">{error}</p>}
+      {message && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</p>}
+      {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
-      <div className="inventory-grid">
+      <div className="inventory-grid overflow-hidden rounded-xl">
         <AgGridReact<InventoryRecord>
           theme={themeQuartz}
           rowData={rows}
@@ -691,7 +699,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
         />
       </div>
 
-      <p className="muted grid-note">
+      <p className="text-xs leading-5 text-slate-400">
         Double-click a cell to edit it. Select rows to perform bulk operations.
         Deleted rows are retained in staging until finalization.
       </p>
