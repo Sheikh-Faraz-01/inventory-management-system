@@ -157,9 +157,16 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
             !!params.data?.validationErrors.some(
             (issue) => issue.field === params.colDef.field
             ),
+        "changed-cell": (params) => {
+          if (!params.data || !params.colDef.field) return false;
+          if (params.data.action === "new") return true;
+          const field = params.colDef.field as keyof InventoryRecord;
+          const saved = savedRows.find((record) => record.rowId === params.data?.rowId);
+          return !!saved && String(params.value ?? "") !== String(saved[field] ?? "");
+        },
         },
     }),
-    []
+    [savedRows]
   );
 
   const rowSelection = useMemo(
