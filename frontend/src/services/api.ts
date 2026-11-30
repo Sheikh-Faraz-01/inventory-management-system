@@ -131,3 +131,10 @@ export const updateInventory = async (
 
   return data;
 };
+
+export const cancelImport = async (importId: string) => {
+  const response = await fetch(`${API_URL}/imports/${importId}`, { method: "DELETE" });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || "Failed to cancel import.");
+  return data;
+};
