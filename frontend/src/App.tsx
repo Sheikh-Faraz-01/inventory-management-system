@@ -56,7 +56,7 @@ function App() {
                       <p className="mt-1 text-sm text-slate-500">{session.totalRecords.toLocaleString()} records ready for review</p>
                     </div>
                   </div>
-                  <InventoryGrid session={session} />
+                  <InventoryGrid key={session.importId} session={session} />
                 </>
               )
             ) : <InventoryManagement />}
