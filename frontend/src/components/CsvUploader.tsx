@@ -66,12 +66,22 @@ export default function CsvUploader({ onUploadSuccess }: CsvUploaderProps) {
   };
 
   if (previewSession) {
-    const issueCount = previewSession.records.reduce((count, row) => count + row.validationErrors.length, 0);
     const columns = previewSession.headers;
+    const requiredFields = ["sku", "productName", "category", "costPrice", "sellingPrice", "quantity", "warehouse", "status"] as const;
+    const previewIssues = previewSession.records.flatMap((row, index) => {
+      const issues = row.validationErrors.map((issue) => `Row ${index + 1}: ${issue.message}`);
+      requiredFields.forEach((field) => { if (!String(row[field] ?? "").trim()) issues.push(`Row ${index + 1}: ${field} is required`); });
+      (["costPrice", "sellingPrice"] as const).forEach((field) => { const value = String(row[field] ?? "").trim(); if (value && (!Number.isFinite(Number(value)) || Number(value) < 0)) issues.push(`Row ${index + 1}: ${field} must be a non-negative number`); });
+      const quantity = String(row.quantity ?? "").trim();
+      if (quantity && (!Number.isInteger(Number(quantity)) || Number(quantity) < 0)) issues.push(`Row ${index + 1}: quantity must be a non-negative whole number`);
+      if (row.status && !["Active", "Inactive"].includes(row.status)) issues.push(`Row ${index + 1}: status must be Active or Inactive`);
+      return issues;
+    });
+    const issueCount = previewIssues.length;
     return <div className="mx-auto max-w-5xl space-y-5">
       <div><Badge variant="default">Step 02 · Preview</Badge><h2 className="mt-3 text-xl font-semibold text-slate-950">Review imported data</h2><p className="mt-1 text-sm text-slate-500">{previewSession.fileName} · {previewSession.totalRecords.toLocaleString()} records detected</p></div>
       <div className="grid gap-3 sm:grid-cols-3"><Card className="p-4 shadow-none"><p className="text-xs text-slate-500">Records detected</p><strong className="mt-1 block text-2xl">{previewSession.totalRecords}</strong></Card><Card className="p-4 shadow-none"><p className="text-xs text-slate-500">Columns mapped</p><strong className="mt-1 block text-2xl">{columns.length}</strong></Card><Card className="p-4 shadow-none"><p className="text-xs text-slate-500">Preliminary issues</p><strong className={`mt-1 block text-2xl ${issueCount ? "text-red-600" : "text-emerald-700"}`}>{issueCount}</strong></Card></div>
-      {issueCount > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Some duplicate SKUs were detected. You can correct these in the spreadsheet before validation.</p>}
+      {issueCount > 0 && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><p className="font-medium">Potential data issues detected</p><ul className="mt-2 list-inside list-disc space-y-1 text-amber-800">{previewIssues.slice(0, 6).map((issue, index) => <li key={index}>{issue}</li>)}</ul>{issueCount > 6 && <p className="mt-2 text-xs">And {issueCount - 6} more issues. Continue to the spreadsheet to correct them.</p>}</div>}
       <div className="overflow-hidden rounded-xl border border-slate-200"><div className="max-w-full overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{columns.map((column) => <th key={column} className="border-b px-3 py-2.5">{column}</th>)}</tr></thead><tbody>{previewSession.records.slice(0, 8).map((record) => <tr key={record.rowId} className="border-b last:border-0">{columns.map((column) => <td key={column} className="max-w-56 truncate px-3 py-2">{String(record[column as keyof typeof record] ?? "—")}</td>)}</tr>)}</tbody></table></div></div>
       <p className="text-xs text-slate-400">Showing the first {Math.min(8, previewSession.records.length)} rows. Imported data remains staged and is not yet saved to inventory.</p>
       <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={isCancelling} onClick={handleCancelImport}>{isCancelling ? "Cancelling…" : "Cancel import"}</Button><Button onClick={() => onUploadSuccess(previewSession)}>Continue to spreadsheet →</Button></div>
