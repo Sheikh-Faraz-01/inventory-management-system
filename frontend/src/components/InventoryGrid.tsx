@@ -60,6 +60,12 @@ const emptyRecord = (): InventoryRecord => ({
 export default function InventoryGrid({ session }: InventoryGridProps) {
   const { toast } = useToast();
   const [rows, setRows] = useState<InventoryRecord[]>(session.records);
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("All");
+  const [brandFilter, setBrandFilter] = useState("All");
+  const [warehouseFilter, setWarehouseFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [stockFilter, setStockFilter] = useState("All");
   
   const [savedRows, setSavedRows] = useState<InventoryRecord[]>(
     session.records
@@ -190,6 +196,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
 
         const updatedRecord = {
             ...event.data,
+            action: event.data.action === "new" ? "new" as const : "modified" as const,
             validationErrors: event.data.validationErrors.filter(
             (issue) => issue.field !== field
             ),
@@ -240,20 +247,22 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
 
     const selectedIds = new Set(selectedRows.map((row) => row.rowId));
 
-    const updatedRecords = rows.map((row) => {
+    const unsavedNewIds = new Set(selectedRows.filter((row) => row.action === "new" && !savedRows.some((saved) => saved.rowId === row.rowId)).map((row) => row.rowId));
+    const updatedRecords = rows.filter((row) => !unsavedNewIds.has(row.rowId)).map((row) => {
       if (!selectedIds.has(row.rowId)) return row;
-
-      return {
-        ...row,
-        action: "deleted" as const,
-      };
+      return { ...row, action: "deleted" as const };
     });
 
     setRows(updatedRecords);
-
-    trackChanges(
-      updatedRecords.filter((row) => selectedIds.has(row.rowId))
-    );
+    setDirtyRows((previous) => {
+      const next = new Map(previous);
+      unsavedNewIds.forEach((id) => next.delete(id));
+      updatedRecords.filter((row) => selectedIds.has(row.rowId)).forEach((row) => next.set(row.rowId, row));
+      return next;
+    });
+    setMessage("");
+    setError("");
+    setValidationSummary(null);
 
     setSelectedRows([]);
   };
@@ -273,6 +282,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
       return {
         ...row,
         [bulkField]: bulkValue,
+        action: row.action === "new" ? "new" as const : "modified" as const,
       };
     });
 
@@ -349,46 +359,16 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
     }
   };
 
-  // const handleSave = async () => {
-  //   if (dirtyRows.size === 0) return;
-
-  //   try {
-  //     setIsSaving(true);
-  //     setError("");
-  //     setMessage("");
-
-  //     const records = Array.from(dirtyRows.values()).map((record) => {
-  //       const fields: Record<string, string> = {};
-
-  //       editableFields.forEach((field) => {
-  //         fields[field] = String(record[field] ?? "");
-  //       });
-
-  //       return {
-  //         rowId: record.rowId,
-  //         action:
-  //           record.action === "new" || record.action === "deleted"
-  //             ? record.action
-  //             : undefined,
-  //         fields,
-  //       };
-  //     });
-
-  //     const result = await updateImportRecords(session.importId, records);
-
-  //     setRows(result.data);
-  //     setDirtyRows(new Map());
-  //     setMessage("All changes saved successfully.");
-  //   } catch (err) {
-  //     setError(
-  //       err instanceof Error ? err.message : "Failed to save changes."
-  //     );
-  //   } finally {
-  //     setIsSaving(false);
-  //   }
-  // };
+;
 
   const visibleRecords = rows.filter((row) => row.action !== "deleted");
+  const uniqueValues = (field: "category" | "brand" | "warehouse") => Array.from(new Set(visibleRecords.map((row) => row[field]).filter(Boolean))).sort();
+  const displayedRows = visibleRecords.filter((row) => {
+    const query = search.trim().toLowerCase();
+    const matchesSearch = !query || [row.sku, row.productName, row.brand, row.category].some((value) => String(value ?? "").toLowerCase().includes(query));
+    const matchesStock = stockFilter === "All" || (stockFilter === "Low" ? Number(row.quantity) < 10 : Number(row.quantity) === 0);
+    return matchesSearch && (categoryFilter === "All" || row.category === categoryFilter) && (brandFilter === "All" || row.brand === brandFilter) && (warehouseFilter === "All" || row.warehouse === warehouseFilter) && (statusFilter === "All" || row.status === statusFilter) && matchesStock;
+  });
 
   const handleValidate = async () => {
     if (dirtyRows.size > 0) {
@@ -597,6 +577,13 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
             </div>
         )}
 
+      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-blue-500" /> New</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-500" /> Modified</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-red-500" /> Deleted</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-red-700" /> Invalid cell</span>
+      </div>
+
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={handleAddRow}>
           + Add row
@@ -667,21 +654,30 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
       {message && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</p>}
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
+      <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <input aria-label="Search imported records" className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-slate-200 xl:col-span-2" placeholder="Search SKU, product, brand, category…" value={search} onChange={(event) => setSearch(event.target.value)} />
+        {([["Category", categoryFilter, setCategoryFilter, uniqueValues("category")], ["Brand", brandFilter, setBrandFilter, uniqueValues("brand")], ["Warehouse", warehouseFilter, setWarehouseFilter, uniqueValues("warehouse")]] as const).map(([label, value, setter, options]) => <select key={label} aria-label={label + " filter"} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm" value={value} onChange={(event) => setter(event.target.value)}><option value="All">All {label.toLowerCase()}s</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>)}
+        <select aria-label="Status filter" className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="All">All statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
+        <select aria-label="Stock quantity filter" className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm" value={stockFilter} onChange={(event) => setStockFilter(event.target.value)}><option value="All">Any stock</option><option value="Low">Low stock (&lt; 10)</option><option value="Out">Out of stock</option></select>
+      </div>
+      <p className="text-xs text-slate-400">Showing {displayedRows.length} of {visibleRecords.length} active rows</p>
+
       <div className="inventory-grid overflow-hidden rounded-xl">
         <AgGridReact<InventoryRecord>
           theme={themeQuartz}
-          rowData={rows}
+          rowData={rows.filter((row) => row.action === "deleted" || displayedRows.some((visible) => visible.rowId === row.rowId))}
           columnDefs={columnDefs}
           defaultColDef={defaultColDef}
           rowSelection={rowSelection}
           getRowId={(params) => params.data.rowId}
           onCellValueChanged={onCellValueChanged}
           onSelectionChanged={onSelectionChanged}
-          getRowStyle={(params) =>
-            params.data?.action === "deleted"
-              ? { background: "#fee2e2", color: "#991b1b" }
-              : undefined
-          }
+          getRowStyle={(params) => {
+            if (params.data?.action === "deleted") return { background: "#fee2e2", color: "#991b1b" };
+            if (params.data?.action === "new") return { background: "#eff6ff", borderLeft: "3px solid #3b82f6" };
+            if (params.data?.action === "modified") return { background: "#fffbeb", borderLeft: "3px solid #f59e0b" };
+            return undefined;
+          }}
           pagination={true}
           paginationPageSize={50}
           paginationPageSizeSelector={[25, 50, 100]}
@@ -691,8 +687,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
       </div>
 
       <p className="text-xs leading-5 text-slate-400">
-        Double-click a cell to edit it. Select rows to perform bulk operations.
-        Deleted rows are retained in staging until finalization.
+        Double-click a cell to edit it. Select rows to perform bulk operations. New and modified rows are colour-coded; deleted rows remain staged until finalization. Filters and search apply to the visible grid.
       </p>
     </section>
   );
