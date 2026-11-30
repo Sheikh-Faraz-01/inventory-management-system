@@ -8,6 +8,7 @@ import {
   validateImportSession,
   getImportSummary,
   finalizeImport,
+  cancelImportSession,
 } from "../controllers/importController.js";
 
 const router = express.Router();
@@ -16,6 +17,7 @@ const router = express.Router();
 router.post("/", upload.single("file"), uploadCSV);
 
 router.get("/:id", getImportSession);
+router.delete("/:id", cancelImportSession);
 
 router.put("/:id/records", updateImportRecords);
 
