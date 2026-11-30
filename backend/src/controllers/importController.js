@@ -235,6 +235,11 @@ export const updateImportRecords = asyncHandler(async (req, res) => {
       continue;
     }
 
+    if (!stagedRecord && action === "deleted") {
+      // A row created and removed before its first save never reached the staging session.
+      continue;
+    }
+
     if (!stagedRecord) {
       const error = new Error(`Record not found: ${rowId}`);
       error.statusCode = 404;
@@ -478,5 +483,34 @@ export const finalizeImport = asyncHandler(async (req, res) => {
       deletedRecords: session.records.filter((r) => r.action === "deleted").length,
       unchangedRecords: session.records.filter((r) => r.action === "unchanged").length,
     },
+  });
+});
+
+// DELETE /api/imports/:id — discard an unfinalized staging session.
+export const cancelImportSession = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    res.status(400);
+    throw new Error("Invalid import session ID.");
+  }
+
+  const session = await ImportSession.findById(id);
+
+  if (!session) {
+    res.status(404);
+    throw new Error("Import session not found.");
+  }
+
+  if (session.status === "finalized") {
+    res.status(400);
+    throw new Error("A finalized import cannot be cancelled.");
+  }
+
+  await session.deleteOne();
+
+  res.status(200).json({
+    success: true,
+    message: "Import session cancelled and staged data discarded.",
   });
 });
