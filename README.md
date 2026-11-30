@@ -3,7 +3,7 @@
 A MERN application for staging inventory imports from CSV, editing records in a spreadsheet-style grid, validating changes, and explicitly finalizing them into MongoDB.
 
 ## Features
-- CSV upload with drag-and-drop, header mapping, preview, record count and preliminary duplicate-SKU issue count.
+- CSV upload with drag-and-drop, header mapping, preview, record count and preliminary required-field, numeric-format and duplicate-SKU issue summary.
 - Persistent import staging sessions; imported records remain separate from saved inventory until finalization.
 - AG Grid spreadsheet with inline editing, sorting, column filters, resizing, pagination, multi-row selection, bulk edits, add/duplicate/delete, quick search and category/brand/warehouse/status/stock filters.
 - New, modified, deleted and invalid record indicators.
