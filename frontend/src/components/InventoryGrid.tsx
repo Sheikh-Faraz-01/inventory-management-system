@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
 import { Card } from "./ui/card";
 import { useToast } from "./ui/toaster";
 import { AgGridReact } from "ag-grid-react";
@@ -487,7 +486,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
           onClick={handleValidate}
         >
           {isValidating ? "Validating..." : "Validate records"}
-        </button>
+        </Button>
 
         <Button variant="default"
             onClick={handleReviewFinalization}
@@ -501,7 +500,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
             }
         >
             Review & Finalize
-        </button>
+        </Button>
 
       </div>
 
@@ -545,85 +544,79 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
 
       {showFinalizeReview && importSummary && (
         <Card className="p-5 sm:p-6">
-            <h3>Review Import</h3>
+            <h3 className="text-lg font-semibold text-slate-950">Review import</h3>
 
-            <p>Please review these changes before applying them to your inventory.</p>
+            <p className="mt-1 text-sm text-slate-500">Please review these changes before applying them to your inventory.</p>
 
-            <div className="finalize-stats">
-            <div>
-                <span>Total Records</span>
-                <strong>{importSummary.totalRecords}</strong>
+            <div className="my-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3"><span className="text-xs text-slate-500">Total records</span>
+                <strong className="mt-2 block text-xl font-semibold text-slate-900">{importSummary.totalRecords}</strong>
             </div>
 
-            <div>
-                <span>New</span>
-                <strong>{importSummary.newRecords}</strong>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3"><span className="text-xs text-slate-500">New</span>
+                <strong className="mt-2 block text-xl font-semibold text-slate-900">{importSummary.newRecords}</strong>
             </div>
 
-            <div>
-                <span>Modified</span>
-                <strong>{importSummary.modifiedRecords}</strong>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3"><span className="text-xs text-slate-500">Modified</span>
+                <strong className="mt-2 block text-xl font-semibold text-slate-900">{importSummary.modifiedRecords}</strong>
             </div>
 
-            <div>
-                <span>Deleted</span>
-                <strong>{importSummary.deletedRecords}</strong>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3"><span className="text-xs text-slate-500">Deleted</span>
+                <strong className="mt-2 block text-xl font-semibold text-slate-900">{importSummary.deletedRecords}</strong>
             </div>
 
-            <div>
-                <span>Unchanged</span>
-                <strong>{importSummary.unchangedRecords}</strong>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3"><span className="text-xs text-slate-500">Unchanged</span>
+                <strong className="mt-2 block text-xl font-semibold text-slate-900">{importSummary.unchangedRecords}</strong>
             </div>
 
-            <div>
-                <span>Invalid</span>
-                <strong>{importSummary.invalidRecords}</strong>
+            <div className="rounded-lg border border-red-100 bg-red-50 p-3"><span className="text-xs text-red-600">Invalid</span>
+                <strong className="mt-2 block text-xl font-semibold text-red-700">{importSummary.invalidRecords}</strong>
             </div>
             </div>
 
-            <div className="finalize-actions">
+            <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline"
                 onClick={() => setShowFinalizeReview(false)}
                 disabled={isFinalizing}
             >
                 Go Back
-            </button>
+            </Button>
 
             <Button
                 onClick={handleFinalize}
                 disabled={isFinalizing || importSummary.invalidRecords > 0}
             >
                 {isFinalizing ? "Finalizing..." : "Confirm & Finalize"}
-            </button>
+            </Button>
             </div>
         </Card>
         )}
 
         {isFinalized && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
-                <h3>Import Completed Successfully</h3>
-                <p>Your changes have been applied to the inventory.</p>
+                <h3 className="font-semibold">Import completed successfully</h3>
+                <p className="mt-1 text-sm">Your changes have been applied to the inventory.</p>
             </div>
         )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={handleAddRow}>
           + Add row
-        </button>
+        </Button>
 
         <Button variant="outline" size="sm"
           disabled={selectedRows.length !== 1}
           onClick={handleDuplicateRow}
         >
           Duplicate selected
-        </button>
+        </Button>
 
         <Button variant="destructive" size="sm"
           disabled={selectedRows.length === 0}
           onClick={handleDeleteRows}
         >
           Delete selected ({selectedRows.length})
-        </button>
+        </Button>
       </div>
 
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:flex-wrap sm:items-center">
@@ -670,7 +663,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
           onClick={handleBulkEdit}
         >
           Apply to {selectedRows.length} selected
-        </button>
+        </Button>
       </div>
 
       {message && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</p>}
