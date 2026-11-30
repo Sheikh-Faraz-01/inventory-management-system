@@ -19,6 +19,7 @@ button:disabled { cursor: not-allowed; }
 ::selection { background: #dbeafe; color: #1e3a8a; }
 
 .inventory-grid { width: 100%; height: 600px; }
+.changed-cell { background: #eff6ff !important; }
 .invalid-cell { background: #fff1f2 !important; color: #be123c !important; }
 .validated-cell { background: #ecfdf5 !important; }
 .ag-root-wrapper { border: 1px solid #e2e8f0 !important; border-radius: 12px !important; overflow: hidden; }
