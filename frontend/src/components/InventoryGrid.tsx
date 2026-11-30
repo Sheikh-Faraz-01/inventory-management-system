@@ -56,6 +56,11 @@ const emptyRecord = (): InventoryRecord => ({
 
 export default function InventoryGrid({ session }: InventoryGridProps) {
   const [rows, setRows] = useState<InventoryRecord[]>(session.records);
+  
+  const [savedRows, setSavedRows] = useState<InventoryRecord[]>(
+    session.records
+  );
+
   const [dirtyRows, setDirtyRows] = useState<Map<string, InventoryRecord>>(
     new Map()
   );
@@ -276,6 +281,8 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
     setBulkValue("");
   };
 
+
+
   const handleSave = async () => {
     if (dirtyRows.size === 0) return;
 
@@ -285,11 +292,28 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
       setMessage("");
 
       const records = Array.from(dirtyRows.values()).map((record) => {
+        const savedRecord = savedRows.find(
+          (saved) => saved.rowId === record.rowId
+        );
+
         const fields: Record<string, string> = {};
 
-        editableFields.forEach((field) => {
-          fields[field] = String(record[field] ?? "");
-        });
+        // New rows need all their fields.
+        if (!savedRecord) {
+          editableFields.forEach((field) => {
+            fields[field] = String(record[field] ?? "");
+          });
+        } else {
+          // Existing rows only send fields that actually changed.
+          editableFields.forEach((field) => {
+            const currentValue = String(record[field] ?? "");
+            const savedValue = String(savedRecord[field] ?? "");
+
+            if (currentValue !== savedValue) {
+              fields[field] = currentValue;
+            }
+          });
+        }
 
         return {
           rowId: record.rowId,
@@ -301,10 +325,15 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
         };
       });
 
-      const result = await updateImportRecords(session.importId, records);
+      const result = await updateImportRecords(
+        session.importId,
+        records
+      );
 
       setRows(result.data);
+      setSavedRows(result.data);
       setDirtyRows(new Map());
+
       setMessage("All changes saved successfully.");
     } catch (err) {
       setError(
@@ -314,6 +343,45 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
       setIsSaving(false);
     }
   };
+
+  // const handleSave = async () => {
+  //   if (dirtyRows.size === 0) return;
+
+  //   try {
+  //     setIsSaving(true);
+  //     setError("");
+  //     setMessage("");
+
+  //     const records = Array.from(dirtyRows.values()).map((record) => {
+  //       const fields: Record<string, string> = {};
+
+  //       editableFields.forEach((field) => {
+  //         fields[field] = String(record[field] ?? "");
+  //       });
+
+  //       return {
+  //         rowId: record.rowId,
+  //         action:
+  //           record.action === "new" || record.action === "deleted"
+  //             ? record.action
+  //             : undefined,
+  //         fields,
+  //       };
+  //     });
+
+  //     const result = await updateImportRecords(session.importId, records);
+
+  //     setRows(result.data);
+  //     setDirtyRows(new Map());
+  //     setMessage("All changes saved successfully.");
+  //   } catch (err) {
+  //     setError(
+  //       err instanceof Error ? err.message : "Failed to save changes."
+  //     );
+  //   } finally {
+  //     setIsSaving(false);
+  //   }
+  // };
 
   const visibleRecords = rows.filter((row) => row.action !== "deleted");
 
@@ -619,6 +687,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
           paginationPageSize={50}
           paginationPageSizeSelector={[25, 50, 100]}
           animateRows={true}
+          stopEditingWhenCellsLoseFocus={true}
         />
       </div>
 
