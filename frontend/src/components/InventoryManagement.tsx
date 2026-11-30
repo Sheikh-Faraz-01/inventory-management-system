@@ -17,6 +17,11 @@ export default function InventoryManagement() {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [categoryFilter, setCategoryFilter] = useState("All");
+  const [brandFilter, setBrandFilter] = useState("All");
+  const [warehouseFilter, setWarehouseFilter] = useState("All");
+  const [stockFilter, setStockFilter] = useState("All");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [sortBy, setSortBy] = useState("updatedAt");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -35,14 +40,16 @@ export default function InventoryManagement() {
 
   const filteredItems = useMemo(() => {
     const result = items.filter((item) => {
-      const matchesSearch = [item.sku, item.productName, item.category, item.brand, item.warehouse].some((value) => String(value ?? "").toLowerCase().includes(search.toLowerCase()));
-      return matchesSearch && (statusFilter === "All" || item.status === statusFilter);
+      const matchesSearch = [item.sku, item.productName, item.category, item.brand, item.warehouse, item.supplier].some((value) => String(value ?? "").toLowerCase().includes(search.toLowerCase()));
+      const matchesStock = stockFilter === "All" || (stockFilter === "Low" ? item.quantity < 10 : item.quantity === 0);
+      return matchesSearch && matchesStock && (statusFilter === "All" || item.status === statusFilter) && (categoryFilter === "All" || item.category === categoryFilter) && (brandFilter === "All" || item.brand === brandFilter) && (warehouseFilter === "All" || item.warehouse === warehouseFilter);
     });
     return result.sort((a, b) => {
       const first = a[sortBy as keyof InventoryItem]; const second = b[sortBy as keyof InventoryItem];
-      return typeof first === "number" && typeof second === "number" ? first - second : String(first ?? "").localeCompare(String(second ?? ""));
+      const compared = typeof first === "number" && typeof second === "number" ? first - second : String(first ?? "").localeCompare(String(second ?? ""));
+      return sortDirection === "asc" ? compared : -compared;
     });
-  }, [items, search, statusFilter, sortBy]);
+  }, [items, search, statusFilter, categoryFilter, brandFilter, warehouseFilter, stockFilter, sortBy, sortDirection]);
 
   const startEditing = (item: InventoryItem) => { setEditingId(item._id); setEditValues({ ...item }); };
   const handleSave = async () => {
@@ -70,10 +77,15 @@ export default function InventoryManagement() {
         <Badge variant="muted">{items.length.toLocaleString()} products</Badge>
       </div>
 
-      <div className="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 sm:grid-cols-[minmax(220px,1fr)_180px_190px]">
-        <div className="relative"><svg viewBox="0 0 24 24" fill="none" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" stroke="currentColor" strokeWidth="1.8"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4" strokeLinecap="round"/></svg><Input className="pl-9" placeholder="Search SKU, product, category…" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+      <div className="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="relative"><svg viewBox="0 0 24 24" fill="none" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" stroke="currentColor" strokeWidth="1.8"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4" strokeLinecap="round"/></svg><Input className="pl-9" placeholder="Search SKU, product, category, brand…" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
         <select className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:ring-4 focus:ring-slate-100" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="All">All statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
+        <select aria-label="Filter category" className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="All">All categories</option>{Array.from(new Set(items.map((item) => item.category))).sort().map((value) => <option key={value} value={value}>{value}</option>)}</select>
+        <select aria-label="Filter brand" className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700" value={brandFilter} onChange={(event) => setBrandFilter(event.target.value)}><option value="All">All brands</option>{Array.from(new Set(items.map((item) => item.brand).filter(Boolean))).sort().map((value) => <option key={value} value={value}>{value}</option>)}</select>
+        <select aria-label="Filter warehouse" className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700" value={warehouseFilter} onChange={(event) => setWarehouseFilter(event.target.value)}><option value="All">All warehouses</option>{Array.from(new Set(items.map((item) => item.warehouse))).sort().map((value) => <option key={value} value={value}>{value}</option>)}</select>
+        <select aria-label="Filter stock quantity" className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700" value={stockFilter} onChange={(event) => setStockFilter(event.target.value)}><option value="All">Any stock quantity</option><option value="Low">Low stock (&lt; 10)</option><option value="Out">Out of stock</option></select>
         <select className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:ring-4 focus:ring-slate-100" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="updatedAt">Recently updated</option><option value="productName">Product name</option><option value="sku">SKU</option><option value="quantity">Quantity</option><option value="sellingPrice">Selling price</option></select>
+        <Button variant="outline" onClick={() => setSortDirection((direction) => direction === "asc" ? "desc" : "asc")}>Sort: {sortDirection === "asc" ? "Ascending" : "Descending"}</Button>
       </div>
 
       {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
@@ -94,7 +106,7 @@ export default function InventoryManagement() {
                   <td className="px-4 py-3 tabular-nums text-slate-600">{cell("quantity", "number") ?? item.quantity}</td>
                   <td className="px-4 py-3 text-slate-600">{cell("warehouse") ?? item.warehouse}</td>
                   <td className="px-4 py-3">{isEditing ? <select className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs" value={editValues.status ?? "Active"} onChange={(event) => handleFieldChange("status", event.target.value)}><option value="Active">Active</option><option value="Inactive">Inactive</option></select> : <Badge variant={item.status === "Active" ? "success" : "muted"}>{item.status}</Badge>}</td>
-                  <td className="px-4 py-3 text-xs text-slate-500">{new Date(item.updatedAt).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 text-xs text-slate-500">{new Date(item.updatedAt).toLocaleString()}</td>
                   <td className="px-4 py-3"><div className="flex justify-end gap-1">{isEditing ? <><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Saving…" : "Save"}</Button><Button size="sm" variant="ghost" disabled={saving} onClick={handleCancel}>Cancel</Button></> : <Button size="sm" variant="outline" onClick={() => startEditing(item)}>Edit</Button>}</div></td>
                 </tr>;
               })}
