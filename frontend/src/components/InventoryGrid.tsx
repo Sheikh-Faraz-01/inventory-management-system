@@ -70,6 +70,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
   const [savedRows, setSavedRows] = useState<InventoryRecord[]>(
     session.records
   );
+  const [changedCells, setChangedCells] = useState<Set<string>>(new Set());
 
   const [dirtyRows, setDirtyRows] = useState<Map<string, InventoryRecord>>(
     new Map()
@@ -160,13 +161,11 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
         "changed-cell": (params) => {
           if (!params.data || !params.colDef.field) return false;
           if (params.data.action === "new") return true;
-          const field = params.colDef.field as keyof InventoryRecord;
-          const saved = savedRows.find((record) => record.rowId === params.data?.rowId);
-          return !!saved && String(params.value ?? "") !== String(saved[field] ?? "");
+          return changedCells.has(`${params.data.rowId}:${params.colDef.field}`);
         },
         },
     }),
-    [savedRows]
+    [changedCells]
   );
 
   const rowSelection = useMemo(
@@ -216,6 +215,7 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
         );
 
         trackChanges([updatedRecord]);
+        if (field) setChangedCells((previous) => new Set(previous).add(`${updatedRecord.rowId}:${field}`));
         setValidationSummary(null);
     };
 
@@ -299,6 +299,11 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
 
     setRows(updatedRecords);
     trackChanges(changedRecords);
+    setChangedCells((previous) => {
+      const next = new Set(previous);
+      changedRecords.forEach((record) => next.add(`${record.rowId}:${bulkField}`));
+      return next;
+    });
     setBulkValue("");
   };
 
