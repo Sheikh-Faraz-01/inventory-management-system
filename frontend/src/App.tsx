@@ -27,8 +27,9 @@ function App() {
 
   return (
     <main className="min-h-screen bg-[#f7f8fa] text-slate-900">
-      <header className="border-b border-slate-200/80 bg-white">
-        <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
+      
+      {/* <header className="border-b border-slate-200/80 bg-white">
+        <div className="mx-auto flex w-full max-w-360 items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
           <div className="flex items-center gap-3">
             <div className="flex size-10 items-center justify-center rounded-xl bg-slate-950 text-sm font-bold tracking-tight text-white">IM</div>
             <div>
@@ -38,16 +39,14 @@ function App() {
           </div>
           <Badge variant="success" className="hidden sm:inline-flex">Workspace ready</Badge>
         </div>
-      </header>
+      </header> */}
 
-      <div className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
+      <div className="mx-auto w-full max-w-360 px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
         <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Inventory management</p>
-            <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-[2.15rem]">Inventory import tool</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">Import, review, validate, and manage your product inventory in one place.</p>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">Import, review, validate, and manage your product inventory.</p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-500"><span className="size-2 rounded-full bg-emerald-500" /> Changes are saved to your workspace</div>
         </div>
 
         <Card className="overflow-hidden">
@@ -76,7 +75,6 @@ function App() {
             ) : <InventoryManagement />}
           </div>
         </Card>
-        <footer className="mt-6 flex flex-col justify-between gap-2 text-xs text-slate-400 sm:flex-row"><span>Inventory Manager · Data operations</span><span>Review your changes before finalizing an import.</span></footer>
       </div>
     </main>
   );
