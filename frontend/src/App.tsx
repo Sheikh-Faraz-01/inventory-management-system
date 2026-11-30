@@ -6,10 +6,24 @@ import CsvUploader from "./components/CsvUploader";
 import InventoryGrid from "./components/InventoryGrid";
 import InventoryManagement from "./components/InventoryManagement";
 import type { ImportSession } from "./types/inventory";
+import { cancelImport } from "./services/api";
+import { useToast } from "./components/ui/toaster";
 
 function App() {
   const [session, setSession] = useState<ImportSession | null>(null);
   const [activeTab, setActiveTab] = useState<"import" | "inventory">("import");
+  const { toast } = useToast();
+
+  const handleCancelImport = async () => {
+    if (!session || !window.confirm("Cancel this import and discard all staged changes?")) return;
+    try {
+      await cancelImport(session.importId);
+      setSession(null);
+      toast({ title: "Import cancelled", description: "The staging session has been discarded.", variant: "success" });
+    } catch (error) {
+      toast({ title: "Could not cancel import", description: error instanceof Error ? error.message : "Please try again.", variant: "error" });
+    }
+  };
 
   return (
     <main className="min-h-screen bg-[#f7f8fa] text-slate-900">
@@ -42,7 +56,7 @@ function App() {
               <button onClick={() => setActiveTab("import")} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === "import" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>CSV Import</button>
               <button onClick={() => setActiveTab("inventory")} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === "inventory" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>Saved inventory</button>
             </div>
-            {activeTab === "import" && session && <Button variant="outline" size="sm" onClick={() => setSession(null)}>Start another import</Button>}
+            {activeTab === "import" && session && <Button variant="outline" size="sm" onClick={handleCancelImport}>Cancel import</Button>}
           </div>
 
           <div className="p-5 sm:p-6 lg:p-7">
