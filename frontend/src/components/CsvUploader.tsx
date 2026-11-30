@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { uploadCSV } from "../services/api";
+import { cancelImport, uploadCSV } from "../services/api";
 import type { ImportSession } from "../types/inventory";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
@@ -14,6 +14,8 @@ export default function CsvUploader({ onUploadSuccess }: CsvUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState("");
+  const [previewSession, setPreviewSession] = useState<ImportSession | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
   const { toast } = useToast();
 
   const selectFile = (selectedFile?: File) => {
@@ -38,14 +40,43 @@ export default function CsvUploader({ onUploadSuccess }: CsvUploaderProps) {
       setIsUploading(true);
       setError("");
       const result = await uploadCSV(file);
-      toast({ title: "CSV uploaded", description: "Your records are ready to review.", variant: "success" });
-      onUploadSuccess(result.data);
+      setPreviewSession(result.data);
+      toast({ title: "CSV uploaded", description: "Review the imported rows before opening the editor.", variant: "success" });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong.";
       setError(message);
       toast({ title: "Upload failed", description: message, variant: "error" });
     } finally { setIsUploading(false); }
   };
+
+  const handleCancelImport = async () => {
+    if (!previewSession) return;
+    try {
+      setIsCancelling(true);
+      await cancelImport(previewSession.importId);
+      setPreviewSession(null);
+      setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      toast({ title: "Import cancelled", description: "The staged session was discarded.", variant: "success" });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not cancel import.";
+      setError(message);
+      toast({ title: "Cancellation failed", description: message, variant: "error" });
+    } finally { setIsCancelling(false); }
+  };
+
+  if (previewSession) {
+    const issueCount = previewSession.records.reduce((count, row) => count + row.validationErrors.length, 0);
+    const columns = previewSession.headers;
+    return <div className="mx-auto max-w-5xl space-y-5">
+      <div><Badge variant="default">Step 02 · Preview</Badge><h2 className="mt-3 text-xl font-semibold text-slate-950">Review imported data</h2><p className="mt-1 text-sm text-slate-500">{previewSession.fileName} · {previewSession.totalRecords.toLocaleString()} records detected</p></div>
+      <div className="grid gap-3 sm:grid-cols-3"><Card className="p-4 shadow-none"><p className="text-xs text-slate-500">Records detected</p><strong className="mt-1 block text-2xl">{previewSession.totalRecords}</strong></Card><Card className="p-4 shadow-none"><p className="text-xs text-slate-500">Columns mapped</p><strong className="mt-1 block text-2xl">{columns.length}</strong></Card><Card className="p-4 shadow-none"><p className="text-xs text-slate-500">Preliminary issues</p><strong className={`mt-1 block text-2xl ${issueCount ? "text-red-600" : "text-emerald-700"}`}>{issueCount}</strong></Card></div>
+      {issueCount > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Some duplicate SKUs were detected. You can correct these in the spreadsheet before validation.</p>}
+      <div className="overflow-hidden rounded-xl border border-slate-200"><div className="max-w-full overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{columns.map((column) => <th key={column} className="border-b px-3 py-2.5">{column}</th>)}</tr></thead><tbody>{previewSession.records.slice(0, 8).map((record) => <tr key={record.rowId} className="border-b last:border-0">{columns.map((column) => <td key={column} className="max-w-56 truncate px-3 py-2">{String(record[column as keyof typeof record] ?? "—")}</td>)}</tr>)}</tbody></table></div></div>
+      <p className="text-xs text-slate-400">Showing the first {Math.min(8, previewSession.records.length)} rows. Imported data remains staged and is not yet saved to inventory.</p>
+      <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={isCancelling} onClick={handleCancelImport}>{isCancelling ? "Cancelling…" : "Cancel import"}</Button><Button onClick={() => onUploadSuccess(previewSession)}>Continue to spreadsheet →</Button></div>
+    </div>;
+  }
 
   return (
     <div className="mx-auto max-w-3xl">
