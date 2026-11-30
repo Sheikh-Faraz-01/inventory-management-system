@@ -506,20 +506,18 @@ export default function InventoryGrid({ session }: InventoryGridProps) {
 
       {validationSummary && (
         <div className="grid gap-3 sm:grid-cols-3">
-            <Card className="p-4 shadow-none"><div className="text-xs font-medium text-slate-500">
-            Total records
-            <strong className="mt-2 block text-2xl font-semibold text-slate-950">{validationSummary.totalRecords}</strong></div></Card>
-            </div>
-
-            <Card className="p-4 shadow-none"><div className="text-xs font-medium text-slate-500">
-            Valid records
-            <strong className="mt-2 block text-2xl font-semibold text-emerald-700">{validationSummary.validRecords}</strong></div></Card>
-            </div>
-
-            <Card className="p-4 shadow-none"><div className="text-xs font-medium text-slate-500">
-            Invalid records
-            <strong className="mt-2 block text-2xl font-semibold text-red-700">{validationSummary.invalidRecords}</strong></div></Card>
-            </div>
+          <Card className="p-4 shadow-none">
+            <p className="text-xs font-medium text-slate-500">Total records</p>
+            <strong className="mt-2 block text-2xl font-semibold text-slate-950">{validationSummary.totalRecords}</strong>
+          </Card>
+          <Card className="p-4 shadow-none">
+            <p className="text-xs font-medium text-slate-500">Valid records</p>
+            <strong className="mt-2 block text-2xl font-semibold text-emerald-700">{validationSummary.validRecords}</strong>
+          </Card>
+          <Card className="p-4 shadow-none">
+            <p className="text-xs font-medium text-slate-500">Invalid records</p>
+            <strong className="mt-2 block text-2xl font-semibold text-red-700">{validationSummary.invalidRecords}</strong>
+          </Card>
         </div>
       )}
 
