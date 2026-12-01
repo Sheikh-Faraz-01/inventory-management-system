@@ -1,5 +1,6 @@
 import Inventory from "../models/Inventory.js";
 
+// The requiredFields array defines which fields must be present in each record for it to be considered valid.
 const requiredFields = [
   "sku",
   "productName",
@@ -12,22 +13,22 @@ const requiredFields = [
 ];
 
 export const validateImportRecords = async (records) => {
+
+  // This Map will hold validation errors for each row, with the rowId as the key and an array of error objects as the value.
   const errorsByRow = new Map();
 
-  // Check for duplicate SKUs inside this import
+  // We create a Map to count how many times each SKU appears in the uploaded records.
   const skuCounts = new Map();
 
   records.forEach((record) => {
-    if (record.action === "deleted") return;
-
-    const sku = String(record.sku || "").trim().toLowerCase();
-
+    if (record.action === "deleted") return;                    // Skip deleted records for SKU counting
+    const sku = String(record.sku || "").trim().toLowerCase(); // Normalize SKU to lowercase for consistent counting
     if (sku) {
-      skuCounts.set(sku, (skuCounts.get(sku) || 0) + 1);
+      skuCounts.set(sku, (skuCounts.get(sku) || 0) + 1);       // If the SKU is already in the Map, we increment its count; if not, we initialize it to 1.
     }
   });
 
-  // Find matching inventory records
+  // We extract unique SKUs from the records that are not marked as deleted. This is done by filtering out deleted records, mapping to their SKUs, trimming whitespace, and using a Set to ensure uniqueness.
   const skus = [
     ...new Set(
       records
@@ -37,12 +38,14 @@ export const validateImportRecords = async (records) => {
     ),
   ];
 
+  // We query the database to find any existing inventory items that match the SKUs from the uploaded records. This helps us identify if any SKUs in the upload already exist in the inventory.
   const existingInventory = skus.length
-    ? await Inventory.find({ sku: { $in: skus } })
-        .collation({ locale: "en", strength: 2 })
-        .select("sku")
-        .lean()
+    ? await Inventory.find({ sku: { $in: skus } })  // $in: skus finds documents whose SKU matches any value in the supplied array.
+        .collation({ locale: "en", strength: 2 })   // Collation allows for case-insensitive matching of SKUs in the database query.
+        .select("sku")                              // .select("sku") retrieves only the SKU field instead of the entire inventory document.
+        .lean()                                     // .lean() returns plain JavaScript objects instead of Mongoose documents, which is more efficient for read-only operations.
     : [];
+
 
   // Map SKU to its existing inventory record
   const existingInventoryMap = new Map(
@@ -56,6 +59,7 @@ export const validateImportRecords = async (records) => {
   records.forEach((record) => {
     const errors = [];
 
+    // If the record is marked as deleted, we skip further validation and just store any existing errors (if any) for that row.
     if (record.action === "deleted") {
       errorsByRow.set(record.rowId, errors);
       return;
@@ -71,9 +75,10 @@ export const validateImportRecords = async (records) => {
       }
     });
 
-    // SKU validation
+    // SKU validation and normalization
     const sku = String(record.sku || "").trim().toLowerCase();
 
+    // Check for duplicate SKUs in the uploaded records and existing inventory. If a duplicate is found, we add an error message to the errors array for that row.
     if (sku && skuCounts.get(sku) > 1) {
       errors.push({
         field: "sku",
@@ -82,6 +87,7 @@ export const validateImportRecords = async (records) => {
     } else if (sku) {
       const existingItem = existingInventoryMap.get(sku);
 
+      // If the SKU exists in the inventory and the originalInventoryId of the record does not match the existing item's ID, we add an error indicating that this SKU already exists in inventory.
       if (
         existingItem &&
         String(record.originalInventoryId || "") !==
@@ -94,7 +100,7 @@ export const validateImportRecords = async (records) => {
       }
     }
 
-    // Numeric validation
+    // Numeric validation, An array contains the two fields to validate.
     ["costPrice", "sellingPrice"].forEach((field) => {
       const value = String(record[field] ?? "").trim();
       const number = Number(value);
@@ -121,7 +127,7 @@ export const validateImportRecords = async (records) => {
       });
     }
 
-    // Status validation
+    // Status validation, This ensures that the status is one of the two accepted values .includes() checks whether the value exists in the allowed array.
     if (
       record.status &&
       !["Active", "Inactive"].includes(record.status)

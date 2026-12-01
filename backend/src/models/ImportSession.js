@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 
+// Defines the structure of an individual imported inventory row during staging.
 const stagedRecordSchema = new mongoose.Schema(
   {
     rowId: {
@@ -42,6 +43,8 @@ const stagedRecordSchema = new mongoose.Schema(
   }
 );
 
+
+// Defines an import session containing all staged rows and tracks the overall import status.
 const importSessionSchema = new mongoose.Schema(
   {
     fileName: {
