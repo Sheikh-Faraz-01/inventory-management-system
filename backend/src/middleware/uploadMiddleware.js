@@ -1,8 +1,3 @@
-// memoryStorage() keeps the uploaded file in memory.
-// limits.fileSize restricts uploads to 5 MB.
-// fileFilter checks whether the uploaded file is a CSV.
-// cb() tells Multer whether to accept or reject the file.
-
 import multer from "multer";
 
 const upload = multer({

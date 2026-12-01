@@ -1,12 +1,3 @@
-// This service will:
-// 1. Parse CSV content.
-// 2. Read column headers.
-// 3. Map different header formats to our standard field names.
-// 4. Convert rows into staged records.
-// 5. Identify basic import issues.
-
-
-
 import { parse } from "csv-parse/sync";
 import { randomUUID } from "node:crypto";
 
