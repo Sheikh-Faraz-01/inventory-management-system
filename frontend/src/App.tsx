@@ -1,9 +1,7 @@
 import { useState } from "react";
 
-import type { ImportSession } from "./types/inventory";
-import { cancelImport } from "./services/api";
 
-import CsvUploader from "./components/CsvUploader";
+import ImportReview from "./components/ImportReview";
 import InventoryGrid from "./components/InventoryGrid";
 import InventoryManagement from "./components/InventoryManagement";
 import CatalogManagement from "./components/CatalogManagement";
@@ -16,26 +14,9 @@ import { useToast } from "./components/ui/toaster";
 import { useAuth } from "./context/AuthContext";
 
 function App() {
-  const [session, setSession] = useState<ImportSession | null>(null);
   const [activeTab, setActiveTab] = useState<"import" | "catalog" | "inventory">("import");
-  const { toast } = useToast();
   const { user, tenant, isLoading, logout } = useAuth();
-
-  const handleCancelImport = async () => {
-    if (!session || !window.confirm("Cancel this import and discard all staged changes?")) return;
-
-    try {
-      await cancelImport(session.importId);
-      setSession(null);
-      toast({ title: "Import cancelled", description: "The staging session has been discarded.", variant: "success" });
-    } catch (error) {
-      toast({
-        title: "Could not cancel import",
-        description: error instanceof Error ? error.message : "Please try again.",
-        variant: "error",
-      });
-    }
-  };
+  const { toast } = useToast();
 
   const handleLogout = async () => {
     try {
