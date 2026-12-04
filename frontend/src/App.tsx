@@ -6,6 +6,7 @@ import { cancelImport } from "./services/api";
 import CsvUploader from "./components/CsvUploader";
 import InventoryGrid from "./components/InventoryGrid";
 import InventoryManagement from "./components/InventoryManagement";
+import CatalogManagement from "./components/CatalogManagement";
 import AuthScreen from "./components/AuthScreen";
 
 import { Card } from "./components/ui/card";
@@ -16,7 +17,7 @@ import { useAuth } from "./context/AuthContext";
 
 function App() {
   const [session, setSession] = useState<ImportSession | null>(null);
-  const [activeTab, setActiveTab] = useState<"import" | "inventory">("import");
+  const [activeTab, setActiveTab] = useState<"import" | "catalog" | "inventory">("import");
   const { toast } = useToast();
   const { user, tenant, isLoading, logout } = useAuth();
 
@@ -94,10 +95,16 @@ function App() {
                 CSV Import
               </button>
               <button
+                onClick={() => setActiveTab("catalog")}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === "catalog" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+              >
+                Product catalog
+              </button>
+              <button
                 onClick={() => setActiveTab("inventory")}
                 className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === "inventory" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
               >
-                Saved inventory
+                Legacy inventory
               </button>
             </div>
 
@@ -107,7 +114,9 @@ function App() {
           </div>
 
           <div className="p-5 sm:p-6 lg:p-7">
-            {activeTab === "import" ? (
+            {activeTab === "catalog" ? (
+              <CatalogManagement />
+            ) : activeTab === "import" ? (
               !session ? (
                 <CsvUploader onUploadSuccess={setSession} />
               ) : (
