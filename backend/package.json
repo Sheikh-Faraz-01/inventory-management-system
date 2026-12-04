@@ -5,8 +5,12 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "dev": "nodemon --env-file=.env src/server.js",
-    "start": "node src/server.js"
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "dev:legacy": "nodemon --env-file=.env src/server.js",
+    "build": "tsc",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev"
   },
   "keywords": [],
   "author": "",
@@ -23,9 +27,17 @@
     "multer": "^2.5.0",
     "passport": "^0.7.0",
     "passport-local": "^1.0.0",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@prisma/client": "^6.19.0",
+    "exceljs": "^4.4.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "@types/express": "^5.0.3",
+    "@types/multer": "^2.0.0",
+    "@types/node": "^24.0.0",
+    "prisma": "^6.19.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.2"
   }
 }

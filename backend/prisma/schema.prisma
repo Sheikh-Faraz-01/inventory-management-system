@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ImportStatus {
+  UPLOADED
+  PROCESSING
+  READY_FOR_REVIEW
+  COMMITTING
+  PARTIALLY_COMMITTED
+  COMMITTED
+  FAILED
+}
+
+enum ImportRowStatus {
+  VALID
+  INVALID
+  DUPLICATE
+  IMPORTED
+  FAILED
+}
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users       User[]
+  categories  Category[]
+  units       Unit[]
+  products    Product[]
+  imports     ImportSession[]
+  importRows  ImportRow[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String
+  name         String
+  email        String
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model Unit {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  symbol    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  tenantId    String
+  sku         String
+  barcode     String?
+  name        String
+  description String?
+  categoryId  String
+  unitId      String
+  costPrice   Decimal  @db.Decimal(12, 2)
+  sellingPrice Decimal @db.Decimal(12, 2)
+  quantity    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [tenantId, categoryId], references: [tenantId, id])
+  unit     Unit     @relation(fields: [tenantId, unitId], references: [tenantId, id])
+
+  @@unique([tenantId, sku])
+  @@unique([tenantId, barcode])
+  @@index([tenantId, name])
+}
+
+model ImportSession {
+  id            String       @id @default(cuid())
+  tenantId      String
+  fileName      String
+  fileHash      String
+  status        ImportStatus @default(UPLOADED)
+  totalRows     Int          @default(0)
+  validRows     Int          @default(0)
+  invalidRows   Int          @default(0)
+  duplicateRows Int          @default(0)
+  importedRows  Int          @default(0)
+  failedRows    Int          @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  rows   ImportRow[]
+
+  @@unique([tenantId, fileHash])
+  @@unique([tenantId, id])
+  @@index([tenantId, status, createdAt])
+}
+
+model ImportRow {
+  id          String          @id @default(cuid())
+  tenantId    String
+  importId    String
+  rowNumber   Int
+  sku         String?
+  barcode     String?
+  name        String?
+  status      ImportRowStatus @default(INVALID)
+  data        Json
+  fieldErrors Json?
+  importedAt  DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  import ImportSession @relation(fields: [tenantId, importId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([importId, rowNumber])
+  @@index([tenantId, importId, status, rowNumber])
+  @@index([tenantId, importId, sku])
+  @@index([tenantId, importId, barcode])
+}
