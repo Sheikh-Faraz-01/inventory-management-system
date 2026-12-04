@@ -309,4 +309,62 @@ router.post("/:id/validate", async (req, res, next) => {
   }
 });
 
+
+router.get("/:id/rows", async (req, res, next) => {
+  try {
+    const tenantId = res.locals.auth.tenantId as string;
+    const importId = req.params.id;
+    const session = await prisma.importSession.findFirst({
+      where: { id: importId, tenantId },
+      select: { id: true },
+    });
+    if (!session) {
+      res.status(404).json({ success: false, message: "Import session not found." });
+      return;
+    }
+
+    const page = Math.max(1, Number.parseInt(String(req.query.page ?? "1"), 10) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number.parseInt(String(req.query.pageSize ?? "25"), 10) || 25));
+    const status = typeof req.query.status === "string" ? req.query.status.toUpperCase() : "ALL";
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const allowedStatuses = ["PENDING", "VALID", "INVALID", "DUPLICATE", "IMPORTED", "FAILED"];
+
+    if (status !== "ALL" && !allowedStatuses.includes(status)) {
+      res.status(400).json({ success: false, message: "Unsupported row status filter." });
+      return;
+    }
+
+    const where: Prisma.ImportRowWhereInput = {
+      tenantId,
+      importId,
+      ...(status !== "ALL" ? { status: status as any } : {}),
+      ...(search ? {
+        OR: [
+          { sku: { contains: search, mode: "insensitive" } },
+          { name: { contains: search, mode: "insensitive" } },
+        ],
+      } : {}),
+    };
+
+    const [rows, total] = await prisma.$transaction([
+      prisma.importRow.findMany({
+        where,
+        orderBy: { rowNumber: "asc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: { id: true, rowNumber: true, sku: true, barcode: true, name: true, data: true, fieldErrors: true, status: true },
+      }),
+      prisma.importRow.count({ where }),
+    ]);
+
+    res.json({
+      success: true,
+      rows,
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export default router;
