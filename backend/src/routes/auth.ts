@@ -55,7 +55,7 @@ router.post("/register", async (req, res, next) => {
     const token = createSessionToken();
     const expiresAt = new Date(Date.now() + SESSION_DURATION_SECONDS * 1000);
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx: any) => {
       const tenant = await tx.tenant.create({ data: { name: businessName } });
       const user = await tx.user.create({
         data: { tenantId: tenant.id, name, email, passwordHash, role: "OWNER" },
