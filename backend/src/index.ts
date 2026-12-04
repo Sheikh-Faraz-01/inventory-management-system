@@ -6,6 +6,7 @@ import authRoutes from "./routes/auth.js";
 import categoryRoutes from "./routes/categories.js";
 import unitRoutes from "./routes/units.js";
 import productRoutes from "./routes/products.js";
+import importRoutes from "./routes/imports.js";
 
 const app = express();
 
@@ -41,6 +42,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/units", unitRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/imports", importRoutes);
 
 const port = Number(process.env.TSPORT ?? process.env.PORT ?? 5001);
 
