@@ -7,10 +7,12 @@ import {
   getSessionToken,
   hashSessionToken,
   requireAuth,
+  requireTrustedOrigin,
   sessionCookie,
 } from "../middleware/auth.js";
 
 const router = Router();
+router.use(requireTrustedOrigin);
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7;
 
 function createSessionToken() {
