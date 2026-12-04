@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireTrustedOrigin } from "../middleware/auth.js";
 
@@ -115,8 +114,8 @@ router.post("/", async (req, res, next) => {
         description: typeof description === "string" && description.trim() ? description.trim() : null,
         categoryId,
         unitId,
-        costPrice: new Prisma.Decimal(costPrice),
-        sellingPrice: new Prisma.Decimal(sellingPrice),
+        costPrice,
+        sellingPrice,
         quantity,
       },
       include: {
@@ -144,7 +143,7 @@ router.patch("/:id", async (req, res, next) => {
       return;
     }
 
-    const data: Prisma.ProductUpdateManyMutationInput = {};
+    const data: any = {};
     const body = req.body ?? {};
 
     if (body.sku !== undefined) {
@@ -170,7 +169,7 @@ router.patch("/:id", async (req, res, next) => {
         res.status(400).json({ success: false, message: "Cost price must be a non-negative amount with up to two decimal places." });
         return;
       }
-      data.costPrice = new Prisma.Decimal(value);
+      data.costPrice = value;
     }
     if (body.sellingPrice !== undefined) {
       const value = parseMoney(body.sellingPrice);
@@ -178,7 +177,7 @@ router.patch("/:id", async (req, res, next) => {
         res.status(400).json({ success: false, message: "Selling price must be a non-negative amount with up to two decimal places." });
         return;
       }
-      data.sellingPrice = new Prisma.Decimal(value);
+      data.sellingPrice = value;
     }
     if (body.quantity !== undefined) {
       const value = parseQuantity(body.quantity);
