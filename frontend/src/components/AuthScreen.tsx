@@ -9,6 +9,7 @@ export default function AuthScreen() {
   const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -82,7 +83,26 @@ export default function AuthScreen() {
             </label>
             <label className="block text-sm font-medium text-slate-700">
               Password
-              <input className={inputClass} type="password" autoComplete={mode === "register" ? "new-password" : "current-password"} minLength={mode === "register" ? 8 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <div className="relative mt-2">
+                <input
+                  className={`${inputClass} mt-0 pr-16`}
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={mode === "register" ? "new-password" : "current-password"}
+                  minLength={mode === "register" ? 8 : undefined}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="absolute inset-y-0 right-3 text-xs font-semibold text-slate-500 transition hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
               {mode === "register" && <span className="mt-1.5 block text-xs text-slate-400">Use at least 8 characters.</span>}
             </label>
 
