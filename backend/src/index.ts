@@ -3,6 +3,8 @@ import express from "express";
 import cors from "cors";
 import { prisma } from "./lib/prisma.js";
 import authRoutes from "./routes/auth.js";
+import categoryRoutes from "./routes/categories.js";
+import unitRoutes from "./routes/units.js";
 
 const app = express();
 
@@ -35,6 +37,8 @@ app.get("/api/health/database", async (_req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api/units", unitRoutes);
 
 const port = Number(process.env.TSPORT ?? process.env.PORT ?? 5001);
 
