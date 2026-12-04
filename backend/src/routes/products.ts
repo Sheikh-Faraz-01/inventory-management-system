@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireTrustedOrigin } from "../middleware/auth.js";
 
@@ -143,7 +144,7 @@ router.patch("/:id", async (req, res, next) => {
       return;
     }
 
-    const data: any = {};
+    const data: Prisma.ProductUncheckedUpdateManyInput = {};
     const body = req.body ?? {};
 
     if (body.sku !== undefined) {
