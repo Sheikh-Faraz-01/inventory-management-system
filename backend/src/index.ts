@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { prisma } from "./lib/prisma.js";
+import authRoutes from "./routes/auth.js";
 
 const app = express();
 
@@ -33,7 +34,9 @@ app.get("/api/health/database", async (_req, res) => {
   }
 });
 
-const port = Number(process.env.PORT ?? 5000);
+app.use("/api/auth", authRoutes);
+
+const port = Number(process.env.TSPORT ?? process.env.PORT ?? 5001);
 
 const server = app.listen(port, () => {
   console.log(`Tenant-aware API listening on port ${port}`);
