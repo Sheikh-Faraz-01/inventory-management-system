@@ -10,11 +10,13 @@ import AuthScreen from "./components/AuthScreen";
 import { Card } from "./components/ui/card";
 import { Button } from "./components/ui/button";
 import { Badge } from "./components/ui/badge";
+import { useToast } from "./components/ui/toaster";
 import { useAuth } from "./context/AuthContext";
 
 function App() {
   const [activeTab, setActiveTab] = useState<"import" | "catalog" | "inventory">("import");
   const { user, tenant, isLoading, logout } = useAuth();
+  const { toast } = useToast();
 
   const handleLogout = async () => {
     try {
