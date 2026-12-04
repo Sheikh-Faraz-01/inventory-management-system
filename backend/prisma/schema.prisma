@@ -26,32 +26,49 @@ enum ImportRowStatus {
 }
 
 model Tenant {
-  id        String   @id @default(cuid())
-  name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String         @id @default(cuid())
+  name         String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 
-  users       User[]
-  categories  Category[]
-  units       Unit[]
-  products    Product[]
-  imports     ImportSession[]
-  importRows  ImportRow[]
+  users        User[]
+  authSessions AuthSession[]
+  categories   Category[]
+  units        Unit[]
+  products     Product[]
+  imports      ImportSession[]
+  importRows   ImportRow[]
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           String         @id @default(cuid())
   tenantId     String
   name         String
-  email        String
+  email        String         @unique
   passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role         String         @default("OWNER")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessions     AuthSession[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
+}
+
+model AuthSession {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
 
-  @@unique([tenantId, email])
-  @@index([tenantId])
+  @@index([tenantId, userId, expiresAt])
 }
 
 model Category {
@@ -86,19 +103,19 @@ model Unit {
 }
 
 model Product {
-  id          String   @id @default(cuid())
-  tenantId    String
-  sku         String
-  barcode     String?
-  name        String
-  description String?
-  categoryId  String
-  unitId      String
-  costPrice   Decimal  @db.Decimal(12, 2)
-  sellingPrice Decimal @db.Decimal(12, 2)
-  quantity    Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String   @id @default(cuid())
+  tenantId     String
+  sku          String
+  barcode      String?
+  name         String
+  description  String?
+  categoryId   String
+  unitId       String
+  costPrice    Decimal  @db.Decimal(12, 2)
+  sellingPrice Decimal  @db.Decimal(12, 2)
+  quantity     Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   category Category @relation(fields: [tenantId, categoryId], references: [tenantId, id])
