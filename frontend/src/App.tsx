@@ -2,14 +2,12 @@ import { useState } from "react";
 
 
 import ImportReview from "./components/ImportReview";
-import InventoryGrid from "./components/InventoryGrid";
 import InventoryManagement from "./components/InventoryManagement";
 import CatalogManagement from "./components/CatalogManagement";
 import AuthScreen from "./components/AuthScreen";
 
 import { Card } from "./components/ui/card";
 import { Button } from "./components/ui/button";
-import { Badge } from "./components/ui/badge";
 import { useToast } from "./components/ui/toaster";
 import { useAuth } from "./context/AuthContext";
 
@@ -21,7 +19,6 @@ function App() {
   const handleLogout = async () => {
     try {
       await logout();
-      setSession(null);
       setActiveTab("import");
     } catch (error) {
       toast({
@@ -89,41 +86,13 @@ function App() {
               </button>
             </div>
 
-            {activeTab === "import" && session && (
-              <Button variant="outline" size="sm" onClick={handleCancelImport}>Cancel import</Button>
-            )}
           </div>
 
           <div className="p-5 sm:p-6 lg:p-7">
             {activeTab === "catalog" ? (
               <CatalogManagement />
             ) : activeTab === "import" ? (
-              !session ? (
-                <CsvUploader onUploadSuccess={setSession} />
-              ) : (
-                <>
-                  <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                    <div>
-                      <div className="mb-1 flex items-center gap-2">
-                        <Badge variant="default">Current import</Badge>
-                        <span className="text-xs text-slate-400">Staging area</span>
-                      </div>
-                      <h2 className="text-lg font-semibold tracking-tight text-slate-950">{session.fileName}</h2>
-                      <p className="mt-1 text-sm text-slate-500">
-                        {session.totalRecords.toLocaleString()} records ready for review
-                      </p>
-                    </div>
-                  </div>
-                  <InventoryGrid
-                    key={session.importId}
-                    session={session}
-                    onStartNewImport={() => {
-                      setSession(null);
-                      setActiveTab("import");
-                    }}
-                  />
-                </>
-              )
+              <ImportReview />
             ) : (
               <InventoryManagement />
             )}
