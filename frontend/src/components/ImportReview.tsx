@@ -192,7 +192,24 @@ export default function ImportReview() {
         <tbody className="divide-y divide-slate-100 bg-white">
           {rows.map((row) => {
             const data = row.data ?? {};
-            const value = (...keys: string[]) => { const entry = Object.entries(data).find(([key]) => keys.includes(key.toLowerCase().replace(/[\s_-]+/g, ""))); return entry?.[1] == null ? "—" : String(entry[1]); };
+            const isEditing = editingRowId === row.id;
+            const matchingKey = (...aliases: string[]) => Object.keys(data).find((key) =>
+              aliases.includes(key.toLowerCase().replace(/[^a-z0-9]/g, ""))
+            ) ?? aliases[0];
+            const value = (...keys: string[]) => {
+              const key = matchingKey(...keys);
+              const current = isEditing ? draftData[key] : data[key];
+              return current == null || current === "" ? "—" : String(current);
+            };
+            const editable = (...aliases: string[]) => {
+              const key = matchingKey(...aliases);
+              return <Input
+                className="h-8 min-w-24 px-2 text-xs"
+                value={String(draftData[key] ?? "")}
+                onChange={(event) => setDraftData((current) => ({ ...current, [key]: event.target.value }))}
+                aria-label={aliases[0]}
+              />;
+            };
             const errors = row.fieldErrors ? Object.entries(row.fieldErrors).flatMap(([field, messages]) => messages.map((message) => `${field}: ${message}`)) : [];
             return <tr key={row.id} className="align-top hover:bg-slate-50/70">
               <td className="px-3 py-3 tabular-nums text-slate-500">{row.rowNumber}</td>
