@@ -130,6 +130,102 @@ function normalizeLookup(value) {
 function validMoney(value) {
     return /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(value);
 }
+router.patch("/:id/rows/:rowId", async (req, res, next) => {
+    const tenantId = res.locals.auth.tenantId;
+    const importId = req.params.id;
+    const rowId = req.params.rowId;
+
+    try {
+        const session = await prisma.importSession.findFirst({
+            where: { id: importId, tenantId },
+            select: { id: true, status: true },
+        });
+
+        if (!session) {
+            res.status(404).json({ success: false, message: "Import session not found." });
+            return;
+        }
+
+        if (["PROCESSING", "COMMITTING", "COMMITTED", "PARTIALLY_COMMITTED"].includes(session.status)) {
+            res.status(409).json({ success: false, message: "Rows cannot be edited while this import is processing or after it has been committed." });
+            return;
+        }
+
+        const data = req.body?.data;
+        if (!data || typeof data !== "object" || Array.isArray(data)) {
+            res.status(400).json({ success: false, message: "Provide the edited row data as an object." });
+            return;
+        }
+
+        const entries = Object.entries(data);
+        if (entries.length === 0 || entries.length > 100 || entries.some(([key, value]) =>
+            !key.trim() ||
+            (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean" && value !== null) ||
+            (typeof value === "string" && value.length > 10000) ||
+            (typeof value === "number" && !Number.isFinite(value))
+        )) {
+            res.status(400).json({ success: false, message: "The edited row contains unsupported or oversized values." });
+            return;
+        }
+
+        const existingRow = await prisma.importRow.findFirst({
+            where: { id: rowId, importId, tenantId },
+            select: { id: true, status: true },
+        });
+
+        if (!existingRow) {
+            res.status(404).json({ success: false, message: "Import row not found." });
+            return;
+        }
+
+        if (existingRow.status === "IMPORTED") {
+            res.status(409).json({ success: false, message: "An imported row cannot be edited." });
+            return;
+        }
+
+        const updatedRow = await prisma.importRow.update({
+            where: { id: existingRow.id },
+            data: {
+                data,
+                sku: readValue(data, ["sku", "productsku", "itemsku", "code", "productcode"]) || null,
+                name: readValue(data, ["name", "productname", "itemname", "title"]) || null,
+                barcode: readValue(data, ["barcode", "ean", "upc", "gtin"]) || null,
+                status: "PENDING",
+                fieldErrors: Prisma.JsonNull,
+            },
+            select: {
+                id: true,
+                rowNumber: true,
+                sku: true,
+                barcode: true,
+                name: true,
+                data: true,
+                fieldErrors: true,
+                status: true,
+            },
+        });
+
+        await prisma.importSession.update({
+            where: { id: session.id },
+            data: {
+                status: "UPLOADED",
+                validRows: 0,
+                invalidRows: 0,
+                duplicateRows: 0,
+            },
+        });
+
+        res.json({
+            success: true,
+            message: "Row changes saved. Revalidate the import before proceeding.",
+            row: updatedRow,
+        });
+    }
+    catch (error) {
+        next(error);
+    }
+});
+
 router.post("/:id/validate", async (req, res, next) => {
     const tenantId = res.locals.auth.tenantId;
     const importId = req.params.id;
