@@ -188,7 +188,7 @@ export default function ImportReview() {
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     <div className="overflow-hidden rounded-xl border border-slate-200">
       <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["Row","SKU","Product","Barcode","Category","Unit","Cost","Selling","Quantity","Status","Issues","Actions"].map((heading) => <th key={heading} className="border-b border-slate-200 px-3 py-3 font-semibold">{heading}</th>)}</tr></thead>
+        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["Row","SKU","Product","Barcode","Brand","Description","Category","Unit","Cost","Selling","Quantity","Status","Issues","Actions"].map((heading) => <th key={heading} className="border-b border-slate-200 px-3 py-3 font-semibold">{heading}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100 bg-white">
           {rows.map((row) => {
             const data = row.data ?? {};
@@ -199,6 +199,8 @@ export default function ImportReview() {
               <td className="px-3 py-3 font-mono text-xs">{isEditing ? editable("sku","productsku","itemsku","code","productcode") : row.sku ?? "—"}</td>
               <td className="px-3 py-3 font-medium">{isEditing ? editable("name","productname","itemname","title") : row.name ?? "—"}</td>
               <td className="px-3 py-3">{isEditing ? editable("barcode","ean","upc","gtin") : row.barcode ?? "—"}</td>
+              <td className="px-3 py-3">{isEditing ? editable("brand","brandname") : value("brand","brandname")}</td>
+              <td className="px-3 py-3">{isEditing ? editable("description","productdescription") : value("description","productdescription")}</td>
               <td className="px-3 py-3">{isEditing ? editable("category","categoryname","productcategory") : value("category","categoryname","productcategory")}</td>
               <td className="px-3 py-3">{isEditing ? editable("unit","unitname","uom") : value("unit","unitname","uom")}</td>
               <td className="px-3 py-3 tabular-nums">{isEditing ? editable("costprice","cost","purchaseprice","buyingprice") : value("costprice","cost","purchaseprice","buyingprice")}</td>
@@ -216,7 +218,7 @@ export default function ImportReview() {
               </td>
             </tr>;
           })}
-          {!loading && rows.length === 0 && <tr><td colSpan={12} className="px-4 py-12 text-center text-slate-500">No rows match these filters.</td></tr>}
+          {!loading && rows.length === 0 && <tr><td colSpan={14} className="px-4 py-12 text-center text-slate-500">No rows match these filters.</td></tr>}
           {loading && <tr><td colSpan={11} className="px-4 py-12 text-center text-slate-500">Loading rows…</td></tr>}
         </tbody>
       </table></div>
