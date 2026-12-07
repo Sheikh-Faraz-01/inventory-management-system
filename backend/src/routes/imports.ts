@@ -139,7 +139,7 @@ router.post("/", upload.single("file"), async (req, res, next) => {
 });
 
 
-const headerKey = (value: string) => value.trim().toLowerCase().replace(/[\\s_-]+/g, "").replace(/[^a-z0-9]/g, "");
+const headerKey = (value: string) => value.trim().toLowerCase().replace(/[\s_-]+/g, "").replace(/[^a-z0-9]/g, "");
 
 function readValue(data: Record<string, unknown>, aliases: string[]): string {
   const keys = new Set(aliases);
@@ -159,7 +159,7 @@ function normalizeLookup(value: string) {
 }
 
 function validMoney(value: string) {
-  return /^(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,2})?$/.test(value);
+  return /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(value);
 }
 
 router.post("/:id/validate", async (req, res, next) => {
@@ -190,7 +190,7 @@ router.post("/:id/validate", async (req, res, next) => {
       data: { status: "PROCESSING" },
     });
 
-    const [categories, units, duplicateSkus, duplicateBarcodes] = await Promise.all([
+    const [categories, units, duplicateSkus] = await Promise.all([
       prisma.category.findMany({ where: { tenantId }, select: { id: true, name: true } }),
       prisma.unit.findMany({ where: { tenantId }, select: { id: true, name: true } }),
       prisma.$queryRaw<Array<{ value: string; count: bigint }>>`
@@ -212,7 +212,6 @@ router.post("/:id/validate", async (req, res, next) => {
     const categoryMap = new Map(categories.map((item) => [normalizeLookup(item.name), item.id]));
     const unitMap = new Map(units.map((item) => [normalizeLookup(item.name), item.id]));
     const duplicateSkuSet = new Set(duplicateSkus.map((item) => item.value));
-    const duplicateBarcodeSet = new Set(duplicateBarcodes.map((item) => item.value));
 
     let validRows = 0;
     let invalidRows = 0;
@@ -229,22 +228,18 @@ router.post("/:id/validate", async (req, res, next) => {
       if (!rows.length) break;
       lastRowNumber = rows[rows.length - 1].rowNumber;
 
-      const skuConditions = rows
-        .map((row) => row.sku?.trim())
-        .filter((value): value is string => Boolean(value))
-        .map((value) => ({ sku: { equals: value, mode: "insensitive" as const } }));
-      const barcodeConditions = rows
-        .map((row) => row.barcode?.trim())
-        .filter((value): value is string => Boolean(value))
-        .map((value) => ({ barcode: { equals: value, mode: "insensitive" as const } }));
-      const existingProducts = skuConditions.length || barcodeConditions.length
-        ? await prisma.product.findMany({
-            where: { tenantId, OR: [...skuConditions, ...barcodeConditions] },
-            select: { sku: true, barcode: true },
-          })
+      const candidateSkus = [...new Set(rows
+        .map((row) => row.sku?.trim().toLowerCase())
+        .filter((value): value is string => Boolean(value)))];
+      const existingSkus = candidateSkus.length
+        ? await prisma.$queryRaw<Array<{ sku: string }>>\`
+            SELECT LOWER(BTRIM("sku")) AS sku
+            FROM "Product"
+            WHERE "tenantId" = \${tenantId}
+              AND LOWER(BTRIM("sku")) IN (\${Prisma.join(candidateSkus)})
+          \`
         : [];
-      const existingSkuSet = new Set(existingProducts.map((item) => item.sku.trim().toLowerCase()));
-      const existingBarcodeSet = new Set(existingProducts.map((item) => item.barcode?.trim().toLowerCase()).filter(Boolean));
+      const existingSkuSet = new Set(existingSkus.map((item) => item.sku));
 
       const updates = rows.map((row) => {
         const data = row.data as Record<string, unknown>;
@@ -268,18 +263,16 @@ router.post("/:id/validate", async (req, res, next) => {
         else if (!validMoney(costPrice)) addError(errors, "costPrice", "Enter a non-negative amount with up to 2 decimal places.");
         if (!sellingPrice) addError(errors, "sellingPrice", "Selling price is required.");
         else if (!validMoney(sellingPrice)) addError(errors, "sellingPrice", "Enter a non-negative amount with up to 2 decimal places.");
-        if (quantity && (!/^\\d+$/.test(quantity) || !Number.isSafeInteger(Number(quantity)))) {
+        if (!quantity) addError(errors, "quantity", "Quantity is required.");
+        else if (!/^\d+$/.test(quantity) || !Number(quantity) || !Number.isSafeInteger(Number(quantity)) || Number(quantity) > 2147483647) {
           addError(errors, "quantity", "Quantity must be a non-negative whole number.");
         }
 
-        const normalizedSku = sku.toLowerCase();
-        const normalizedBarcode = barcode.toLowerCase();
+        const normalizedSku = sku.trim().toLowerCase();
         const duplicateSku = Boolean(sku) && (duplicateSkuSet.has(normalizedSku) || existingSkuSet.has(normalizedSku));
-        const duplicateBarcode = Boolean(barcode) && (duplicateBarcodeSet.has(normalizedBarcode) || existingBarcodeSet.has(normalizedBarcode));
         if (duplicateSku) addError(errors, "sku", "This SKU is duplicated in the file or already exists in your products.");
-        if (duplicateBarcode) addError(errors, "barcode", "This barcode is duplicated in the file or already exists in your products.");
 
-        const isDuplicate = duplicateSku || duplicateBarcode;
+        const isDuplicate = duplicateSku;
         const status = isDuplicate ? "DUPLICATE" : Object.keys(errors).length ? "INVALID" : "VALID";
         if (status === "DUPLICATE") duplicateRows += 1;
         else if (status === "INVALID") invalidRows += 1;
