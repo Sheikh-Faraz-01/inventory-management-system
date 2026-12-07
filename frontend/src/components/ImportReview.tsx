@@ -3,7 +3,7 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { useToast } from "./ui/toaster";
-import { getImportRows, uploadImportFile, updateImportRow, validateImport, type ImportRowView, type ImportSessionView } from "../services/imports";
+import { getImportRows, uploadImportFile, updateImportRow, validateImport, commitImport, type ImportRowView, type ImportSessionView } from "../services/imports";
 
 const statuses = ["ALL", "VALID", "INVALID", "DUPLICATE"] as const;
 const statusVariant = (status: string) => status === "VALID" ? "success" as const : status === "INVALID" || status === "DUPLICATE" ? "danger" as const : "muted" as const;
@@ -25,6 +25,7 @@ export default function ImportReview() {
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [draftData, setDraftData] = useState<Record<string, unknown>>({});
   const [savingRow, setSavingRow] = useState(false);
+  const [committing, setCommitting] = useState(false);
   const { toast } = useToast();
 
   const loadRows = useCallback(async (id: string) => {
@@ -100,6 +101,30 @@ export default function ImportReview() {
     } finally { setValidating(false); }
   }
 
+  async function handleCommit() {
+    if (!session) return;
+    setCommitting(true);
+    setError("");
+    try {
+      const result = await commitImport(session.id);
+      setSession(result.import);
+      setPage(1);
+      setStatus("ALL");
+      await loadRows(session.id);
+      toast({
+        title: result.import.status === "COMMITTED" ? "Import completed" : "Import partially completed",
+        description: result.message,
+        variant: result.import.status === "COMMITTED" ? "success" : "error",
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not commit this import.";
+      setError(message);
+      toast({ title: "Import could not be committed", description: message, variant: "error" });
+    } finally {
+      setCommitting(false);
+    }
+  }
+
   function startEditing(row: ImportRowView) {
     setEditingRowId(row.id);
     setDraftData({ ...row.data });
@@ -173,7 +198,7 @@ export default function ImportReview() {
   return <section className="space-y-5">
     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
       <div><Badge variant="default">Import · Step 2</Badge><h2 className="mt-2 text-xl font-semibold text-slate-950">Review imported rows</h2><p className="mt-1 text-sm text-slate-500">{session.fileName} · {session.totalRows.toLocaleString()} rows staged</p></div>
-      <div className="flex gap-2"><Button variant="outline" onClick={resetImport}>Start another import</Button><Button variant="outline" disabled={validating} onClick={rerunValidation}>{validating ? "Validating…" : "Revalidate"}</Button></div>
+      <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={resetImport}>Start another import</Button><Button variant="outline" disabled={validating || committing || savingRow || session.status === "COMMITTED"} onClick={rerunValidation}>{validating ? "Validating…" : "Revalidate"}</Button><Button disabled={validating || committing || savingRow || session.status === "COMMITTED" || session.validRows === 0 || !["READY_FOR_REVIEW", "PARTIALLY_COMMITTED"].includes(session.status)} onClick={() => void handleCommit()}>{committing ? "Committing…" : session.status === "PARTIALLY_COMMITTED" ? "Retry failed rows" : "Import valid rows"}</Button></div>
     </div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div className="rounded-xl border border-slate-200 p-4"><p className="text-xs text-slate-500">Total rows</p><strong className="mt-1 block text-2xl">{session.totalRows}</strong></div>
@@ -181,6 +206,10 @@ export default function ImportReview() {
       <div className="rounded-xl border border-red-200 bg-red-50/50 p-4"><p className="text-xs text-red-700">Invalid</p><strong className="mt-1 block text-2xl text-red-700">{session.invalidRows}</strong></div>
       <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4"><p className="text-xs text-amber-700">Duplicates</p><strong className="mt-1 block text-2xl text-amber-700">{session.duplicateRows}</strong></div>
     </div>
+    {(session.importedRows !== undefined || session.failedRows !== undefined) && <div className="grid gap-3 sm:grid-cols-2">
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"><p className="text-xs text-emerald-700">Imported</p><strong className="mt-1 block text-2xl text-emerald-700">{session.importedRows ?? 0}</strong></div>
+      <div className="rounded-xl border border-red-200 bg-red-50/50 p-4"><p className="text-xs text-red-700">Commit failures</p><strong className="mt-1 block text-2xl text-red-700">{session.failedRows ?? 0}</strong></div>
+    </div>}
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <Input className="sm:max-w-sm" placeholder="Search SKU or product name…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }}/>
       <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">{statuses.map((item) => <button key={item} onClick={() => { setStatus(item); setPage(1); }} className={`rounded-md px-3 py-2 text-xs font-medium ${status === item ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{item === "ALL" ? "All rows" : item[0] + item.slice(1).toLowerCase()}</button>)}</div>
@@ -236,7 +265,7 @@ export default function ImportReview() {
             </tr>;
           })}
           {!loading && rows.length === 0 && <tr><td colSpan={14} className="px-4 py-12 text-center text-slate-500">No rows match these filters.</td></tr>}
-          {loading && <tr><td colSpan={11} className="px-4 py-12 text-center text-slate-500">Loading rows…</td></tr>}
+          {loading && <tr><td colSpan={14} className="px-4 py-12 text-center text-slate-500">Loading rows…</td></tr>}
         </tbody>
       </table></div>
       <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center"><p className="text-xs text-slate-500">Showing {rows.length} of {total.toLocaleString()} rows · Page {page} of {totalPages}</p><div className="flex gap-2"><Button size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Previous</Button><Button size="sm" variant="outline" disabled={page >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>Next</Button></div></div>
