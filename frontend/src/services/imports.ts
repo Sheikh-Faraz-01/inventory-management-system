@@ -14,7 +14,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export type ImportSessionView = {
   id: string; fileName: string; status: string; totalRows: number;
-  validRows: number; invalidRows: number; duplicateRows: number; createdAt: string;
+  validRows: number; invalidRows: number; duplicateRows: number; importedRows?: number; failedRows?: number; createdAt: string;
 };
 export type ImportRowView = {
   id: string; rowNumber: number; sku: string | null; barcode: string | null; name: string | null;
@@ -44,4 +44,13 @@ export function updateImportRow(id: string, rowId: string, data: Record<string, 
     `/imports/${id}/rows/${rowId}`,
     { method: "PATCH", body: JSON.stringify({ data }) }
   );
+}
+
+export function commitImport(id: string) {
+  return request<{
+    success: boolean;
+    message: string;
+    import: ImportSessionView;
+    remainingValidRows: number;
+  }>(`/imports/${id}/commit`, { method: "POST" });
 }
