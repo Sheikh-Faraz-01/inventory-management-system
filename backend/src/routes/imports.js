@@ -347,8 +347,8 @@ router.post("/:id/validate", async (req, res, next) => {
         }
         const updated = await prisma.importSession.update({
             where: { id: session.id },
-            data: { status: "READY_FOR_REVIEW", validRows, invalidRows, duplicateRows },
-            select: { id: true, fileName: true, status: true, totalRows: true, validRows: true, invalidRows: true, duplicateRows: true },
+            data: { status: "READY_FOR_REVIEW", validRows, invalidRows, duplicateRows, failedRows: 0 },
+            select: { id: true, fileName: true, status: true, totalRows: true, validRows: true, invalidRows: true, duplicateRows: true, importedRows: true, failedRows: true },
         });
         res.json({ success: true, message: "Import rows validated.", import: updated });
     }
