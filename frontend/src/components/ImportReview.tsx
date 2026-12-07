@@ -235,11 +235,14 @@ export default function ImportReview() {
         headerName: "Status",
         width: 145,
         editable: false,
-        cellRenderer: (params: ICellRendererParams<GridRow, string>) => (
-          <span className="inline-flex h-full items-center">
-            <Badge variant={statusVariant(params.value)}>{params.value}</Badge>
-          </span>
-        ),
+        cellRenderer: (params: ICellRendererParams<GridRow, string>) => {
+          const value = params.value ?? "UNKNOWN";
+          return (
+            <span className="inline-flex h-full items-center">
+              <Badge variant={statusVariant(value)}>{value}</Badge>
+            </span>
+          );
+        },
       },
       {
         field: "issues",
