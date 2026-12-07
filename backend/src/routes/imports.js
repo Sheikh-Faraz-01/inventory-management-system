@@ -514,9 +514,8 @@ router.post("/:id/commit", async (req, res, next) => {
             prisma.importRow.count({ where: { tenantId, importId, status: "VALID" } }),
         ]);
 
-        const finalStatus = failedRows > 0
-            ? (importedRows > 0 ? "PARTIALLY_COMMITTED" : "FAILED")
-            : "COMMITTED";
+        // Keep failed-only imports retryable after the user corrects and revalidates rows.
+        const finalStatus = failedRows > 0 ? "PARTIALLY_COMMITTED" : "COMMITTED";
 
         const updated = await prisma.importSession.update({
             where: { id: importId },
