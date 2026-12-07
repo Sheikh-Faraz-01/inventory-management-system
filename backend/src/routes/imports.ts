@@ -200,13 +200,6 @@ router.post("/:id/validate", async (req, res, next) => {
           AND "sku" IS NOT NULL AND BTRIM("sku") <> ''
         GROUP BY LOWER(BTRIM("sku")) HAVING COUNT(*) > 1
       `,
-      prisma.$queryRaw<Array<{ value: string; count: bigint }>>`
-        SELECT LOWER(BTRIM("barcode")) AS value, COUNT(*)::bigint AS count
-        FROM "ImportRow"
-        WHERE "tenantId" = ${tenantId} AND "importId" = ${importId}
-          AND "barcode" IS NOT NULL AND BTRIM("barcode") <> ''
-        GROUP BY LOWER(BTRIM("barcode")) HAVING COUNT(*) > 1
-      `,
     ]);
 
     const categoryMap = new Map(categories.map((item) => [normalizeLookup(item.name), item.id]));
