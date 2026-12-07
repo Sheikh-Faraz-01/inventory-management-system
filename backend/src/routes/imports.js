@@ -523,6 +523,7 @@ router.post("/:id/commit", async (req, res, next) => {
                 status: finalStatus,
                 importedRows,
                 failedRows,
+                validRows: remainingValidRows,
             },
             select: {
                 id: true,
