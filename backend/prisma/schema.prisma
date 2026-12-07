@@ -110,11 +110,12 @@ model Product {
   barcode      String?
   name         String
   description  String?
+  brand        String?
   categoryId   String
   unitId       String
   costPrice    Decimal  @db.Decimal(12, 2)
   sellingPrice Decimal  @db.Decimal(12, 2)
-  quantity     Int      @default(0)
+  quantity     Int
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -122,8 +123,8 @@ model Product {
   category Category @relation(fields: [tenantId, categoryId], references: [tenantId, id])
   unit     Unit     @relation(fields: [tenantId, unitId], references: [tenantId, id])
 
-  @@unique([tenantId, sku])
-  @@unique([tenantId, barcode])
+  // Tenant-scoped, case-insensitive SKU uniqueness is enforced by the SQL expression index
+  // Product_tenantId_sku_ci_key in the migration history.
   @@index([tenantId, name])
 }
 
@@ -131,7 +132,6 @@ model ImportSession {
   id            String       @id @default(cuid())
   tenantId      String
   fileName      String
-  fileHash      String
   status        ImportStatus @default(UPLOADED)
   totalRows     Int          @default(0)
   validRows     Int          @default(0)
@@ -145,7 +145,6 @@ model ImportSession {
   tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   rows   ImportRow[]
 
-  @@unique([tenantId, fileHash])
   @@unique([tenantId, id])
   @@index([tenantId, status, createdAt])
 }
