@@ -3,7 +3,7 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { useToast } from "./ui/toaster";
-import { getImportRows, uploadImportFile, validateImport, type ImportRowView, type ImportSessionView } from "../services/imports";
+import { getImportRows, uploadImportFile, updateImportRow, validateImport, type ImportRowView, type ImportSessionView } from "../services/imports";
 
 const statuses = ["ALL", "VALID", "INVALID", "DUPLICATE"] as const;
 const statusVariant = (status: string) => status === "VALID" ? "success" as const : status === "INVALID" || status === "DUPLICATE" ? "danger" as const : "muted" as const;
@@ -22,6 +22,9 @@ export default function ImportReview() {
   const [status, setStatus] = useState("ALL");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
+  const [editingRowId, setEditingRowId] = useState<string | null>(null);
+  const [draftData, setDraftData] = useState<Record<string, unknown>>({});
+  const [savingRow, setSavingRow] = useState(false);
   const { toast } = useToast();
 
   const loadRows = useCallback(async (id: string) => {
@@ -97,8 +100,48 @@ export default function ImportReview() {
     } finally { setValidating(false); }
   }
 
+  function startEditing(row: ImportRowView) {
+    setEditingRowId(row.id);
+    setDraftData({ ...row.data });
+    setError("");
+  }
+
+  function cancelEditing() {
+    setEditingRowId(null);
+    setDraftData({});
+  }
+
+  async function saveRow(rowId: string) {
+    if (!session) return;
+    setSavingRow(true);
+    setError("");
+    try {
+      const result = await updateImportRow(session.id, rowId, draftData);
+      setRows((current) => current.map((row) => row.id === rowId ? result.row : row));
+      setSession((current) => current ? {
+        ...current,
+        status: "UPLOADED",
+        validRows: 0,
+        invalidRows: 0,
+        duplicateRows: 0,
+      } : current);
+      cancelEditing();
+      toast({
+        title: "Row changes saved",
+        description: "Revalidate the import to refresh row statuses and errors.",
+        variant: "success",
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not save row changes.";
+      setError(message);
+      toast({ title: "Could not save row", description: message, variant: "error" });
+    } finally {
+      setSavingRow(false);
+    }
+  }
+
   function resetImport() {
-    setSession(null); setFile(null); setRows([]); setPage(1); setStatus("ALL"); setSearch(""); setError("");
+    setSession(null); setFile(null); setRows([]); setPage(1); setStatus("ALL"); setSearch(""); setError(""); cancelEditing();
   }
 
   const chooseFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -145,22 +188,40 @@ export default function ImportReview() {
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     <div className="overflow-hidden rounded-xl border border-slate-200">
       <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["Row","SKU","Product","Barcode","Category","Unit","Cost","Selling","Quantity","Status","Issues"].map((heading) => <th key={heading} className="border-b border-slate-200 px-3 py-3 font-semibold">{heading}</th>)}</tr></thead>
+        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["Row","SKU","Product","Barcode","Category","Unit","Cost","Selling","Quantity","Status","Issues","Actions"].map((heading) => <th key={heading} className="border-b border-slate-200 px-3 py-3 font-semibold">{heading}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100 bg-white">
           {rows.map((row) => {
             const data = row.data ?? {};
             const value = (...keys: string[]) => { const entry = Object.entries(data).find(([key]) => keys.includes(key.toLowerCase().replace(/[\s_-]+/g, ""))); return entry?.[1] == null ? "—" : String(entry[1]); };
             const errors = row.fieldErrors ? Object.entries(row.fieldErrors).flatMap(([field, messages]) => messages.map((message) => `${field}: ${message}`)) : [];
             return <tr key={row.id} className="align-top hover:bg-slate-50/70">
-              <td className="px-3 py-3 tabular-nums text-slate-500">{row.rowNumber}</td><td className="px-3 py-3 font-mono text-xs">{row.sku ?? "—"}</td><td className="px-3 py-3 font-medium">{row.name ?? "—"}</td><td className="px-3 py-3">{row.barcode ?? "—"}</td><td className="px-3 py-3">{value("category","categoryname","productcategory")}</td><td className="px-3 py-3">{value("unit","unitname","uom")}</td><td className="px-3 py-3 tabular-nums">{value("costprice","cost","purchaseprice","buyingprice")}</td><td className="px-3 py-3 tabular-nums">{value("sellingprice","saleprice","retailprice","price")}</td><td className="px-3 py-3 tabular-nums">{value("quantity","qty","stock","openingstock")}</td><td className="px-3 py-3"><Badge variant={statusVariant(row.status)}>{row.status}</Badge></td><td className="max-w-64 px-3 py-3 text-xs text-red-700">{errors.length ? errors.join(" · ") : "—"}</td>
+              <td className="px-3 py-3 tabular-nums text-slate-500">{row.rowNumber}</td>
+              <td className="px-3 py-3 font-mono text-xs">{isEditing ? editable("sku","productsku","itemsku","code","productcode") : row.sku ?? "—"}</td>
+              <td className="px-3 py-3 font-medium">{isEditing ? editable("name","productname","itemname","title") : row.name ?? "—"}</td>
+              <td className="px-3 py-3">{isEditing ? editable("barcode","ean","upc","gtin") : row.barcode ?? "—"}</td>
+              <td className="px-3 py-3">{isEditing ? editable("category","categoryname","productcategory") : value("category","categoryname","productcategory")}</td>
+              <td className="px-3 py-3">{isEditing ? editable("unit","unitname","uom") : value("unit","unitname","uom")}</td>
+              <td className="px-3 py-3 tabular-nums">{isEditing ? editable("costprice","cost","purchaseprice","buyingprice") : value("costprice","cost","purchaseprice","buyingprice")}</td>
+              <td className="px-3 py-3 tabular-nums">{isEditing ? editable("sellingprice","saleprice","retailprice","price") : value("sellingprice","saleprice","retailprice","price")}</td>
+              <td className="px-3 py-3 tabular-nums">{isEditing ? editable("quantity","qty","stock","openingstock") : value("quantity","qty","stock","openingstock")}</td>
+              <td className="px-3 py-3"><Badge variant={statusVariant(row.status)}>{row.status}</Badge></td>
+              <td className="max-w-64 px-3 py-3 text-xs text-red-700">{errors.length ? errors.join(" · ") : "—"}</td>
+              <td className="px-3 py-3">
+                <div className="flex gap-1">
+                  {isEditing ? <>
+                    <Button size="sm" disabled={savingRow} onClick={() => void saveRow(row.id)}>{savingRow ? "Saving…" : "Save"}</Button>
+                    <Button size="sm" variant="outline" disabled={savingRow} onClick={cancelEditing}>Cancel</Button>
+                  </> : <Button size="sm" variant="outline" disabled={Boolean(editingRowId) || row.status === "IMPORTED" || validating} onClick={() => startEditing(row)}>Edit</Button>}
+                </div>
+              </td>
             </tr>;
           })}
-          {!loading && rows.length === 0 && <tr><td colSpan={11} className="px-4 py-12 text-center text-slate-500">No rows match these filters.</td></tr>}
+          {!loading && rows.length === 0 && <tr><td colSpan={12} className="px-4 py-12 text-center text-slate-500">No rows match these filters.</td></tr>}
           {loading && <tr><td colSpan={11} className="px-4 py-12 text-center text-slate-500">Loading rows…</td></tr>}
         </tbody>
       </table></div>
       <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center"><p className="text-xs text-slate-500">Showing {rows.length} of {total.toLocaleString()} rows · Page {page} of {totalPages}</p><div className="flex gap-2"><Button size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Previous</Button><Button size="sm" variant="outline" disabled={page >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>Next</Button></div></div>
     </div>
-    <p className="text-xs text-slate-400">This review screen displays server-validated results. Correcting individual cells and committing valid rows are the next implementation stages.</p>
+    <p className="text-xs text-slate-400">Edit a row, save your corrections, then revalidate the import to refresh its status and field errors. Imported rows cannot be edited.</p>
   </section>;
 }
