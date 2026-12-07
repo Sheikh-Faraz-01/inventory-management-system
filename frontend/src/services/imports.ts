@@ -38,3 +38,10 @@ export function getImportRows(id: string, params: { page: number; pageSize: numb
   const query = new URLSearchParams({ page: String(params.page), pageSize: String(params.pageSize), status: params.status, ...(params.search ? { search: params.search } : {}) });
   return request<{ success: boolean } & ImportPage>(`/imports/${id}/rows?${query}`);
 }
+
+export function updateImportRow(id: string, rowId: string, data: Record<string, unknown>) {
+  return request<{ success: boolean; message: string; row: ImportRowView }>(
+    `/imports/${id}/rows/${rowId}`,
+    { method: "PATCH", body: JSON.stringify({ data }) }
+  );
+}
