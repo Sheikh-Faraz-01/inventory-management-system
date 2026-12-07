@@ -548,10 +548,26 @@ router.post("/:id/commit", async (req, res, next) => {
         });
     }
     catch (error) {
-        await prisma.importSession.updateMany({
-            where: { id: importId, tenantId, status: "COMMITTING" },
-            data: { status: "FAILED" },
-        }).catch(() => undefined);
+        try {
+            const [importedRows, failedRows] = await Promise.all([
+                prisma.importRow.count({ where: { tenantId, importId, status: "IMPORTED" } }),
+                prisma.importRow.count({ where: { tenantId, importId, status: "FAILED" } }),
+            ]);
+            await prisma.importSession.updateMany({
+                where: { id: importId, tenantId, status: "COMMITTING" },
+                data: {
+                    status: importedRows > 0 ? "PARTIALLY_COMMITTED" : "FAILED",
+                    importedRows,
+                    failedRows,
+                },
+            });
+        }
+        catch {
+            await prisma.importSession.updateMany({
+                where: { id: importId, tenantId, status: "COMMITTING" },
+                data: { status: "FAILED" },
+            }).catch(() => undefined);
+        }
         next(error);
     }
 });
