@@ -1,8 +1,6 @@
 import { useState } from "react";
 
-
 import ImportReview from "./components/ImportReview";
-import InventoryManagement from "./components/InventoryManagement";
 import CatalogManagement from "./components/CatalogManagement";
 import AuthScreen from "./components/AuthScreen";
 
@@ -12,7 +10,7 @@ import { useToast } from "./components/ui/toaster";
 import { useAuth } from "./context/AuthContext";
 
 function App() {
-  const [activeTab, setActiveTab] = useState<"import" | "catalog" | "inventory">("import");
+  const [activeTab, setActiveTab] = useState<"import" | "catalog">("import");
   const { user, tenant, isLoading, logout } = useAuth();
   const { toast } = useToast();
 
@@ -54,12 +52,15 @@ function App() {
               Import, review, validate, and manage your product inventory.
             </p>
           </div>
+
           <div className="flex items-center justify-between gap-4 sm:justify-end">
             <div className="text-right">
               <p className="text-sm font-medium text-slate-800">{user.name}</p>
               <p className="text-xs text-slate-500">{user.email}</p>
             </div>
-            <Button variant="outline" size="sm" onClick={handleLogout}>Sign out</Button>
+            <Button variant="outline" size="sm" onClick={handleLogout}>
+              Sign out
+            </Button>
           </div>
         </div>
 
@@ -68,33 +69,33 @@ function App() {
             <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
               <button
                 onClick={() => setActiveTab("import")}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === "import" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  activeTab === "import"
+                    ? "bg-white text-slate-950 shadow-sm"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
               >
-                CSV Import
+                CSV / Excel Import
               </button>
+
               <button
                 onClick={() => setActiveTab("catalog")}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === "catalog" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  activeTab === "catalog"
+                    ? "bg-white text-slate-950 shadow-sm"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
               >
                 Product catalog
               </button>
-              <button
-                onClick={() => setActiveTab("inventory")}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === "inventory" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
-              >
-                Legacy inventory
-              </button>
             </div>
-
           </div>
 
           <div className="p-5 sm:p-6 lg:p-7">
             {activeTab === "catalog" ? (
               <CatalogManagement />
-            ) : activeTab === "import" ? (
-              <ImportReview />
             ) : (
-              <InventoryManagement />
+              <ImportReview />
             )}
           </div>
         </Card>
