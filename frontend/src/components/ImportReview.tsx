@@ -5,8 +5,8 @@ import { Input } from "./ui/input";
 import { useToast } from "./ui/toaster";
 import { getImportRows, uploadImportFile, updateImportRow, validateImport, commitImport, type ImportRowView, type ImportSessionView } from "../services/imports";
 
-const statuses = ["ALL", "VALID", "INVALID", "DUPLICATE"] as const;
-const statusVariant = (status: string) => status === "VALID" ? "success" as const : status === "INVALID" || status === "DUPLICATE" ? "danger" as const : "muted" as const;
+const statuses = ["ALL", "VALID", "INVALID", "DUPLICATE", "IMPORTED", "FAILED"] as const;
+const statusVariant = (status: string) => status === "VALID" || status === "IMPORTED" ? "success" as const : status === "INVALID" || status === "DUPLICATE" || status === "FAILED" ? "danger" as const : "muted" as const;
 
 export default function ImportReview() {
   const [session, setSession] = useState<ImportSessionView | null>(null);
@@ -212,7 +212,7 @@ export default function ImportReview() {
     </div>}
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <Input className="sm:max-w-sm" placeholder="Search SKU or product name…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }}/>
-      <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">{statuses.map((item) => <button key={item} onClick={() => { setStatus(item); setPage(1); }} className={`rounded-md px-3 py-2 text-xs font-medium ${status === item ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{item === "ALL" ? "All rows" : item[0] + item.slice(1).toLowerCase()}</button>)}</div>
+      <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">{statuses.map((item) => <button key={item} onClick={() => { setStatus(item); setPage(1); }} className={`rounded-md px-3 py-2 text-xs font-medium ${status === item ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{item === "ALL" ? "All rows" : item === "FAILED" ? "Commit failed" : item[0] + item.slice(1).toLowerCase()}</button>)}</div>
     </div>
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     <div className="overflow-hidden rounded-xl border border-slate-200">
