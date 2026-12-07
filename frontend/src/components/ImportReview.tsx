@@ -42,26 +42,44 @@ export default function ImportReview() {
 
   async function handleUpload() {
     if (!file) return;
-    setUploading(true); setError("");
+
+    setUploading(true);
+    setError("");
+
     try {
       const result = await uploadImportFile(file);
-      if (result.duplicateUpload) {
-        setSession(result.import);
-        toast({ title: "File already uploaded", description: "Opened the existing import session.", variant: "default" });
-      } else {
-        setSession(result.import);
-        toast({ title: "File staged", description: result.message, variant: "success" });
-        setValidating(true);
-        const validated = await validateImport(result.import.id);
-        setSession(validated.import);
-        toast({ title: "Validation complete", description: validated.message, variant: "success" });
-      }
+
+      setSession(result.import);
+      toast({
+        title: "File staged",
+        description: result.message,
+        variant: "success",
+      });
+
+      setValidating(true);
+
+      const validated = await validateImport(result.import.id);
+      setSession(validated.import);
+
+      toast({
+        title: "Validation complete",
+        description: validated.message,
+        variant: "success",
+      });
+
       setPage(1);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Upload failed.";
       setError(message);
-      toast({ title: "Import failed", description: message, variant: "error" });
-    } finally { setUploading(false); setValidating(false); }
+      toast({
+        title: "Import failed",
+        description: message,
+        variant: "error",
+      });
+    } finally {
+      setUploading(false);
+      setValidating(false);
+    }
   }
 
   async function rerunValidation() {

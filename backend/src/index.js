@@ -7,53 +7,43 @@ import categoryRoutes from "./routes/categories.js";
 import unitRoutes from "./routes/units.js";
 import productRoutes from "./routes/products.js";
 import importRoutes from "./routes/imports.js";
-
 const app = express();
-
-app.use(
-  cors({
+app.use(cors({
     origin: process.env.CLIENT_URL,
     credentials: true,
-  }),
-);
+}));
 app.use(express.json({ limit: "1mb" }));
-
 app.get("/api/health", (_req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Tenant-aware inventory API is running",
-  });
-});
-
-app.get("/api/health/database", async (_req, res) => {
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    res.status(200).json({ success: true, database: "connected" });
-  } catch {
-    res.status(503).json({
-      success: false,
-      database: "unavailable",
-      message: "Could not connect to PostgreSQL. Check DATABASE_URL.",
+    res.status(200).json({
+        success: true,
+        message: "Tenant-aware inventory API is running",
     });
-  }
 });
-
+app.get("/api/health/database", async (_req, res) => {
+    try {
+        await prisma.$queryRaw `SELECT 1`;
+        res.status(200).json({ success: true, database: "connected" });
+    }
+    catch {
+        res.status(503).json({
+            success: false,
+            database: "unavailable",
+            message: "Could not connect to PostgreSQL. Check DATABASE_URL.",
+        });
+    }
+});
 app.use("/api/auth", authRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/units", unitRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/imports", importRoutes);
-
 const port = Number(process.env.TSPORT ?? process.env.PORT ?? 5001);
-
 const server = app.listen(port, () => {
-  console.log(`Tenant-aware API listening on port ${port}`);
+    console.log(`Tenant-aware API listening on port ${port}`);
 });
-
 const shutdown = async () => {
-  server.close();
-  await prisma.$disconnect();
+    server.close();
+    await prisma.$disconnect();
 };
-
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
