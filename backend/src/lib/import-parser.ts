@@ -61,17 +61,22 @@ function makeParsedRow(rowNumber: number, source: Record<string, unknown>): Pars
 export async function* readImportRows(filePath: string, extension: string): AsyncGenerator<ParsedImportRow> {
   if (extension === ".csv") {
     let rowNumber = 1;
-    const records = parse(createReadStream(filePath), {
+
+    const parser = parse({
       columns: true,
       bom: true,
       skip_empty_lines: true,
       trim: true,
       relax_column_count: false,
     });
-    for await (const record of records) {
+
+    createReadStream(filePath).pipe(parser);
+
+    for await (const record of parser) {
       rowNumber += 1;
       yield makeParsedRow(rowNumber, record as Record<string, unknown>);
     }
+
     return;
   }
 

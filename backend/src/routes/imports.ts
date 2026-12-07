@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
 import { mkdir, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
@@ -32,16 +30,15 @@ const upload = multer({
 
 router.use(requireTrustedOrigin, requireAuth);
 
-async function hashFile(path: string): Promise<string> {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
-  return hash.digest("hex");
-}
 
 router.post("/", upload.single("file"), async (req, res, next) => {
   const file = req.file;
+
   if (!file) {
-    res.status(400).json({ success: false, message: "Choose a CSV or XLSX file to upload." });
+    res.status(400).json({
+      success: false,
+      message: "Choose a CSV or XLSX file to upload.",
+    });
     return;
   }
 
@@ -50,31 +47,27 @@ router.post("/", upload.single("file"), async (req, res, next) => {
   let importId: string | undefined;
 
   try {
-    const fileHash = await hashFile(file.path);
-    const existing = await prisma.importSession.findUnique({
-      where: { tenantId_fileHash: { tenantId, fileHash } },
-      select: { id: true, fileName: true, status: true, totalRows: true, validRows: true, invalidRows: true, duplicateRows: true, createdAt: true },
-    });
-
-    if (existing) {
-      res.status(200).json({
-        success: true,
-        duplicateUpload: true,
-        message: "This exact file has already been uploaded for this business.",
-        import: existing,
-      });
-      return;
-    }
-
     const session = await prisma.importSession.create({
-      data: { tenantId, fileName: file.originalname, fileHash, status: "PROCESSING" },
+      data: {
+        tenantId,
+        fileName: file.originalname,
+        status: "PROCESSING",
+      },
     });
+
     importId = session.id;
 
     const batch: Array<{
-      tenantId: string; importId: string; rowNumber: number; sku: string | null;
-      barcode: string | null; name: string | null; status: "PENDING"; data: object;
+      tenantId: string;
+      importId: string;
+      rowNumber: number;
+      sku: string | null;
+      barcode: string | null;
+      name: string | null;
+      status: "PENDING";
+      data: object;
     }> = [];
+
     const batchSize = 500;
     let totalRows = 0;
 
@@ -89,6 +82,7 @@ router.post("/", upload.single("file"), async (req, res, next) => {
         status: "PENDING",
         data: row.data,
       });
+
       totalRows += 1;
 
       if (batch.length >= batchSize) {
@@ -97,39 +91,47 @@ router.post("/", upload.single("file"), async (req, res, next) => {
       }
     }
 
-    if (batch.length) await prisma.importRow.createMany({ data: batch });
+    if (batch.length) {
+      await prisma.importRow.createMany({ data: batch });
+    }
 
     const completed = await prisma.importSession.update({
       where: { id: session.id },
-      data: { totalRows, status: "READY_FOR_REVIEW" },
-      select: { id: true, fileName: true, status: true, totalRows: true, validRows: true, invalidRows: true, duplicateRows: true, createdAt: true },
+      data: {
+        totalRows,
+        status: "READY_FOR_REVIEW",
+      },
+      select: {
+        id: true,
+        fileName: true,
+        status: true,
+        totalRows: true,
+        validRows: true,
+        invalidRows: true,
+        duplicateRows: true,
+        createdAt: true,
+      },
     });
 
     res.status(201).json({
       success: true,
-      duplicateUpload: false,
       message: "File uploaded and rows staged successfully. Validation is the next step.",
       import: completed,
     });
   } catch (error: any) {
     if (importId) {
-      await prisma.importRow.deleteMany({ where: { tenantId, importId } }).catch(() => undefined);
-      await prisma.importSession.update({
-        where: { id: importId },
-        data: { status: "FAILED" },
-      }).catch(() => undefined);
+      await prisma.importRow
+        .deleteMany({ where: { tenantId, importId } })
+        .catch(() => undefined);
+
+      await prisma.importSession
+        .update({
+          where: { id: importId },
+          data: { status: "FAILED" },
+        })
+        .catch(() => undefined);
     }
 
-    if (error?.code === "P2002") {
-      const duplicate = await prisma.importSession.findUnique({
-        where: { tenantId_fileHash: { tenantId, fileHash: await hashFile(file.path) } },
-        select: { id: true, fileName: true, status: true, totalRows: true, createdAt: true },
-      });
-      if (duplicate) {
-        res.status(200).json({ success: true, duplicateUpload: true, message: "This exact file has already been uploaded.", import: duplicate });
-        return;
-      }
-    }
     next(error);
   } finally {
     await unlink(file.path).catch(() => undefined);

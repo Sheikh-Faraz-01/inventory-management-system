@@ -24,7 +24,12 @@ export type ImportPage = { rows: ImportRowView[]; pagination: { page: number; pa
 
 export function uploadImportFile(file: File) {
   const body = new FormData(); body.append("file", file);
-  return request<{ success: boolean; duplicateUpload: boolean; message: string; import: ImportSessionView }>("/imports", { method: "POST", body });
+  return request<{ 
+    success: boolean; 
+    message: string; 
+    import: ImportSessionView 
+  }>("/imports", { method: "POST", body });
+  
 }
 export function validateImport(id: string) {
   return request<{ success: boolean; message: string; import: ImportSessionView }>(`/imports/${id}/validate`, { method: "POST" });
