@@ -234,7 +234,7 @@ export default function ImportReview() {
         headerName: "Status",
         width: 145,
         editable: false,
-        cellRenderer: (params: { value: string }) => (
+        cellRenderer: (params: ICellRendererParams<GridRow, string>) => (
           <span className="inline-flex h-full items-center">
             <Badge variant={statusVariant(params.value)}>{params.value}</Badge>
           </span>
@@ -451,7 +451,7 @@ export default function ImportReview() {
             {validating ? "Validating…" : "Revalidate"}
           </Button>
           <Button disabled={validating || committing || savingRows || dirtyCount > 0 || session.status === "COMMITTED" || session.validRows === 0 || !["READY_FOR_REVIEW", "PARTIALLY_COMMITTED"].includes(session.status)} onClick={() => void handleCommit()}>
-            {committing ? "Committing…" : session.status === "PARTIALLY_COMMITTED" ? "Retry failed rows" : "Import valid rows"}
+            {committing ? "Committing…" : session.status === "PARTIALLY_COMMITTED" && (session.failedRows ?? 0) > 0 ? "Retry failed rows" : session.status === "PARTIALLY_COMMITTED" ? "Import remaining valid rows" : "Import valid rows"}
           </Button>
         </div>
       </div>
