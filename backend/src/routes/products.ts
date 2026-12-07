@@ -18,7 +18,10 @@ function parseMoney(value: unknown): string | null {
 }
 
 function parseQuantity(value: unknown): number | null {
-  const quantity = typeof value === "number" ? value : Number(value);
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  if (typeof value === "string" && !/^\d+$/.test(value.trim())) return null;
+  const quantity = Number(value);
   return Number.isSafeInteger(quantity) && quantity >= 0 && quantity <= 2147483647 ? quantity : null;
 }
 
