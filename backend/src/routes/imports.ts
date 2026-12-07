@@ -230,7 +230,7 @@ router.post("/:id/validate", async (req, res, next) => {
             FROM "Product"
             WHERE "tenantId" = ${tenantId}
               AND LOWER(BTRIM("sku")) IN (${Prisma.join(candidateSkus)})
-          \`
+          `
         : [];
       const existingSkuSet = new Set(existingSkus.map((item) => item.sku));
 
