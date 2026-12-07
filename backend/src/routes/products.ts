@@ -19,7 +19,7 @@ function parseMoney(value: unknown): string | null {
 
 function parseQuantity(value: unknown): number | null {
   const quantity = typeof value === "number" ? value : Number(value);
-  return Number.isInteger(quantity) && quantity >= 0 ? quantity : null;
+  return Number.isSafeInteger(quantity) && quantity >= 0 && quantity <= 2147483647 ? quantity : null;
 }
 
 function validText(value: unknown): value is string {
@@ -78,7 +78,7 @@ router.post("/", async (req, res, next) => {
     const { sku, barcode, name, description, categoryId, unitId } = req.body ?? {};
     const costPrice = parseMoney(req.body?.costPrice);
     const sellingPrice = parseMoney(req.body?.sellingPrice);
-    const quantity = parseQuantity(req.body?.quantity ?? 0);
+    const quantity = parseQuantity(req.body?.quantity);
 
     if (
       !validText(sku) ||
@@ -128,7 +128,7 @@ router.post("/", async (req, res, next) => {
     res.status(201).json({ success: true, product });
   } catch (error: any) {
     if (error?.code === "P2002") {
-      res.status(409).json({ success: false, message: "A product with this SKU or barcode already exists." });
+      res.status(409).json({ success: false, message: "A product with this SKU already exists." });
       return;
     }
     next(error);
@@ -216,7 +216,7 @@ router.patch("/:id", async (req, res, next) => {
     res.json({ success: true, product });
   } catch (error: any) {
     if (error?.code === "P2002") {
-      res.status(409).json({ success: false, message: "A product with this SKU or barcode already exists." });
+      res.status(409).json({ success: false, message: "A product with this SKU already exists." });
       return;
     }
     next(error);
