@@ -215,18 +215,17 @@ router.post("/:id/validate", async (req, res, next) => {
     let validRows = 0;
     let invalidRows = 0;
     let duplicateRows = 0;
-    let cursor: string | undefined;
+    let lastRowNumber = 0;
 
     while (true) {
       const rows = await prisma.importRow.findMany({
-        where: { tenantId, importId, status: { not: "IMPORTED" } },
+        where: { tenantId, importId, rowNumber: { gt: lastRowNumber }, status: { not: "IMPORTED" } },
         orderBy: { rowNumber: "asc" },
         take: 500,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         select: { id: true, data: true, sku: true, barcode: true, rowNumber: true },
       });
       if (!rows.length) break;
-      cursor = rows[rows.length - 1].id;
+      lastRowNumber = rows[rows.length - 1].rowNumber;
 
       const skuConditions = rows
         .map((row) => row.sku?.trim())
