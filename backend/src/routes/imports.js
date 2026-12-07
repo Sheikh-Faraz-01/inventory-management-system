@@ -508,14 +508,16 @@ router.post("/:id/commit", async (req, res, next) => {
             }
         }
 
-        const [importedRows, failedRows, remainingValidRows] = await Promise.all([
+        const [importedRows, failedRows, remainingValidRows, remainingRows] = await Promise.all([
             prisma.importRow.count({ where: { tenantId, importId, status: "IMPORTED" } }),
             prisma.importRow.count({ where: { tenantId, importId, status: "FAILED" } }),
             prisma.importRow.count({ where: { tenantId, importId, status: "VALID" } }),
+            prisma.importRow.count({ where: { tenantId, importId, status: { not: "IMPORTED" } } }),
         ]);
 
-        // Keep failed-only imports retryable after the user corrects and revalidates rows.
-        const finalStatus = failedRows > 0 ? "PARTIALLY_COMMITTED" : "COMMITTED";
+        // Keep the session open while any rows remain unimported, including rows
+        // that were invalid or duplicated during validation and still need correction.
+        const finalStatus = remainingRows > 0 ? "PARTIALLY_COMMITTED" : "COMMITTED";
 
         const updated = await prisma.importSession.update({
             where: { id: importId },
