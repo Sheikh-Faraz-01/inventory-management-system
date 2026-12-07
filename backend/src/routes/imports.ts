@@ -225,11 +225,11 @@ router.post("/:id/validate", async (req, res, next) => {
         .map((row) => row.sku?.trim().toLowerCase())
         .filter((value): value is string => Boolean(value)))];
       const existingSkus = candidateSkus.length
-        ? await prisma.$queryRaw<Array<{ sku: string }>>\`
+        ? await prisma.$queryRaw<Array<{ sku: string }>>`
             SELECT LOWER(BTRIM("sku")) AS sku
             FROM "Product"
-            WHERE "tenantId" = \${tenantId}
-              AND LOWER(BTRIM("sku")) IN (\${Prisma.join(candidateSkus)})
+            WHERE "tenantId" = ${tenantId}
+              AND LOWER(BTRIM("sku")) IN (${Prisma.join(candidateSkus)})
           \`
         : [];
       const existingSkuSet = new Set(existingSkus.map((item) => item.sku));
@@ -257,7 +257,7 @@ router.post("/:id/validate", async (req, res, next) => {
         if (!sellingPrice) addError(errors, "sellingPrice", "Selling price is required.");
         else if (!validMoney(sellingPrice)) addError(errors, "sellingPrice", "Enter a non-negative amount with up to 2 decimal places.");
         if (!quantity) addError(errors, "quantity", "Quantity is required.");
-        else if (!/^\d+$/.test(quantity) || !Number(quantity) || !Number.isSafeInteger(Number(quantity)) || Number(quantity) > 2147483647) {
+        else if (!/^\d+$/.test(quantity) || !Number.isSafeInteger(Number(quantity)) || Number(quantity) > 2147483647) {
           addError(errors, "quantity", "Quantity must be a non-negative whole number.");
         }
 
