@@ -6,6 +6,7 @@ import {
   themeQuartz,
   type CellValueChangedEvent,
   type ColDef,
+  type ICellRendererParams,
 } from "ag-grid-community";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
