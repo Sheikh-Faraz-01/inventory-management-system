@@ -1,12 +1,116 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { AgGridReact } from "ag-grid-react";
+import {
+  AllCommunityModule,
+  ModuleRegistry,
+  themeQuartz,
+  type CellValueChangedEvent,
+  type ColDef,
+} from "ag-grid-community";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { useToast } from "./ui/toaster";
-import { getImportRows, uploadImportFile, updateImportRow, validateImport, commitImport, type ImportRowView, type ImportSessionView } from "../services/imports";
+import {
+  getImportRows,
+  uploadImportFile,
+  updateImportRow,
+  validateImport,
+  commitImport,
+  type ImportRowView,
+  type ImportSessionView,
+} from "../services/imports";
+import { getCategories, getUnits, type CatalogCategory, type CatalogUnit } from "../services/catalog";
+
+ModuleRegistry.registerModules([AllCommunityModule]);
 
 const statuses = ["ALL", "VALID", "INVALID", "DUPLICATE", "IMPORTED", "FAILED"] as const;
-const statusVariant = (status: string) => status === "VALID" || status === "IMPORTED" ? "success" as const : status === "INVALID" || status === "DUPLICATE" || status === "FAILED" ? "danger" as const : "muted" as const;
+const statusVariant = (status: string) =>
+  status === "VALID" || status === "IMPORTED"
+    ? "success" as const
+    : status === "INVALID" || status === "DUPLICATE" || status === "FAILED"
+      ? "danger" as const
+      : "muted" as const;
+
+const fieldAliases = {
+  sku: ["sku", "productsku", "itemsku", "code", "productcode"],
+  name: ["name", "productname", "itemname", "title"],
+  barcode: ["barcode", "ean", "upc", "gtin"],
+  brand: ["brand", "brandname"],
+  description: ["description", "productdescription"],
+  category: ["category", "categoryname", "productcategory"],
+  unit: ["unit", "unitname", "uom"],
+  costPrice: ["costprice", "cost", "purchaseprice", "buyingprice"],
+  sellingPrice: ["sellingprice", "saleprice", "retailprice", "price"],
+  quantity: ["quantity", "qty", "stock", "openingstock"],
+} as const;
+
+type EditableField = keyof typeof fieldAliases;
+type GridRow = {
+  id: string;
+  rowNumber: number;
+  sku: string;
+  name: string;
+  barcode: string;
+  brand: string;
+  description: string;
+  category: string;
+  unit: string;
+  costPrice: string;
+  sellingPrice: string;
+  quantity: string;
+  status: string;
+  issues: string;
+  rawData: Record<string, unknown>;
+  sourceKeys: Record<EditableField, string>;
+  fieldErrors: Record<string, string[]>;
+  dirtyFields: string[];
+};
+
+const normalizeHeader = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function sourceKey(data: Record<string, unknown>, aliases: readonly string[]) {
+  return Object.keys(data).find((key) => aliases.includes(normalizeHeader(key))) ?? aliases[0];
+}
+
+function makeGridRow(
+  row: ImportRowView,
+  rawData: Record<string, unknown>,
+  dirtyFields: string[],
+): GridRow {
+  const sourceKeys = Object.fromEntries(
+    Object.entries(fieldAliases).map(([field, aliases]) => [field, sourceKey(rawData, aliases)]),
+  ) as Record<EditableField, string>;
+  const value = (field: EditableField) => {
+    const current = rawData[sourceKeys[field]];
+    return current === null || current === undefined ? "" : String(current);
+  };
+  const fieldErrors = row.fieldErrors ?? {};
+  const issues = Object.entries(fieldErrors)
+    .flatMap(([field, messages]) => messages.map((message) => `${field}: ${message}`))
+    .join(" · ");
+
+  return {
+    id: row.id,
+    rowNumber: row.rowNumber,
+    sku: value("sku"),
+    name: value("name"),
+    barcode: value("barcode"),
+    brand: value("brand"),
+    description: value("description"),
+    category: value("category"),
+    unit: value("unit"),
+    costPrice: value("costPrice"),
+    sellingPrice: value("sellingPrice"),
+    quantity: value("quantity"),
+    status: row.status,
+    issues,
+    rawData,
+    sourceKeys,
+    fieldErrors,
+    dirtyFields,
+  };
+}
 
 export default function ImportReview() {
   const [session, setSession] = useState<ImportSessionView | null>(null);
@@ -22,11 +126,31 @@ export default function ImportReview() {
   const [status, setStatus] = useState("ALL");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
-  const [editingRowId, setEditingRowId] = useState<string | null>(null);
-  const [draftData, setDraftData] = useState<Record<string, unknown>>({});
-  const [savingRow, setSavingRow] = useState(false);
+  const [dirtyRows, setDirtyRows] = useState<Record<string, Record<string, unknown>>>({});
+  const [dirtyFields, setDirtyFields] = useState<Record<string, string[]>>({});
+  const [savingRows, setSavingRows] = useState(false);
   const [committing, setCommitting] = useState(false);
+  const [categories, setCategories] = useState<CatalogCategory[]>([]);
+  const [units, setUnits] = useState<CatalogUnit[]>([]);
+  const [loadingLookups, setLoadingLookups] = useState(false);
   const { toast } = useToast();
+
+  const loadLookups = useCallback(async () => {
+    setLoadingLookups(true);
+    try {
+      const [categoryResult, unitResult] = await Promise.all([getCategories(), getUnits()]);
+      setCategories(categoryResult.categories);
+      setUnits(unitResult.units);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not load categories and units.";
+      setError(message);
+      toast({ title: "Could not load catalogue options", description: message, variant: "error" });
+    } finally {
+      setLoadingLookups(false);
+    }
+  }, [toast]);
+
+  useEffect(() => { void loadLookups(); }, [loadLookups]);
 
   const loadRows = useCallback(async (id: string) => {
     setLoading(true);
@@ -39,47 +163,130 @@ export default function ImportReview() {
       const message = err instanceof Error ? err.message : "Could not load import rows.";
       setError(message);
       toast({ title: "Could not load rows", description: message, variant: "error" });
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }, [page, pageSize, status, search, toast]);
 
-  useEffect(() => { if (session) void loadRows(session.id); }, [session, loadRows]);
+  useEffect(() => {
+    if (session) void loadRows(session.id);
+  }, [session, loadRows]);
+
+  const gridRows = useMemo(
+    () => rows.map((row) => makeGridRow(
+      row,
+      dirtyRows[row.id] ?? row.data,
+      dirtyFields[row.id] ?? [],
+    )),
+    [rows, dirtyRows, dirtyFields],
+  );
+
+  const editable = useCallback(
+    (params: { data?: GridRow }) =>
+      Boolean(params.data) &&
+      params.data?.status !== "IMPORTED" &&
+      session?.status !== "COMMITTED",
+    [session?.status],
+  );
+
+  const columnDefs = useMemo<ColDef<GridRow>[]>(() => {
+    const fieldColumn = (
+      field: EditableField,
+      headerName: string,
+      width: number,
+      extra: Partial<ColDef<GridRow>> = {},
+    ): ColDef<GridRow> => ({
+      field,
+      headerName,
+      width,
+      editable,
+      singleClickEdit: true,
+      cellClassRules: {
+        "invalid-cell": (params) => Boolean(params.data?.fieldErrors?.[field]?.length),
+        "changed-cell": (params) => Boolean(params.data?.dirtyFields.includes(field)),
+      },
+      tooltipValueGetter: (params) => params.data?.fieldErrors?.[field]?.join("\n") ?? "",
+      ...extra,
+    });
+
+    return [
+      { field: "rowNumber", headerName: "Row", width: 82, pinned: "left", editable: false },
+      fieldColumn("sku", "SKU", 145),
+      fieldColumn("name", "Product name", 190),
+      fieldColumn("barcode", "Barcode", 145),
+      fieldColumn("brand", "Brand", 130),
+      fieldColumn("description", "Description", 190),
+      fieldColumn("category", "Category", 170, {
+        cellEditor: "agSelectCellEditor",
+        cellEditorParams: { values: ["", ...categories.map((item) => item.name)] },
+        tooltipValueGetter: (params) => params.data?.fieldErrors?.category?.join("\n") ?? "Choose a category from your business catalogue.",
+      }),
+      fieldColumn("unit", "Unit", 145, {
+        cellEditor: "agSelectCellEditor",
+        cellEditorParams: { values: ["", ...units.map((item) => item.name)] },
+        tooltipValueGetter: (params) => params.data?.fieldErrors?.unit?.join("\n") ?? "Choose a unit from your business catalogue.",
+      }),
+      fieldColumn("costPrice", "Cost price", 125),
+      fieldColumn("sellingPrice", "Selling price", 135),
+      fieldColumn("quantity", "Quantity", 110),
+      {
+        field: "status",
+        headerName: "Status",
+        width: 145,
+        editable: false,
+        cellRenderer: (params: { value: string }) => (
+          <span className="inline-flex h-full items-center">
+            <Badge variant={statusVariant(params.value)}>{params.value}</Badge>
+          </span>
+        ),
+      },
+      {
+        field: "issues",
+        headerName: "Validation issues",
+        minWidth: 250,
+        flex: 1,
+        editable: false,
+        wrapText: true,
+        autoHeight: true,
+        cellClass: "text-rose-700 text-xs",
+      },
+    ];
+  }, [editable, categories, units]);
+
+  function handleCellValueChanged(event: CellValueChangedEvent<GridRow>) {
+    const field = event.colDef.field as EditableField | undefined;
+    if (!field || !(field in fieldAliases) || !event.data || event.newValue === event.oldValue) return;
+
+    const key = event.data.sourceKeys[field];
+    const nextRawData = { ...event.data.rawData, [key]: event.newValue };
+    setDirtyRows((current) => ({ ...current, [event.data.id]: nextRawData }));
+    setDirtyFields((current) => ({
+      ...current,
+      [event.data.id]: [...new Set([...(current[event.data.id] ?? []), field])],
+    }));
+  }
 
   async function handleUpload() {
     if (!file) return;
-
     setUploading(true);
     setError("");
-
+    setDirtyRows({});
+    setDirtyFields({});
     try {
       const result = await uploadImportFile(file);
-
       setSession(result.import);
-      toast({
-        title: "File staged",
-        description: result.message,
-        variant: "success",
-      });
-
+      setPage(1);
+      setStatus("ALL");
+      setSearch("");
+      toast({ title: "File staged", description: result.message, variant: "success" });
       setValidating(true);
-
       const validated = await validateImport(result.import.id);
       setSession(validated.import);
-
-      toast({
-        title: "Validation complete",
-        description: validated.message,
-        variant: "success",
-      });
-
-      setPage(1);
+      toast({ title: "Validation complete", description: validated.message, variant: "success" });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Upload failed.";
       setError(message);
-      toast({
-        title: "Import failed",
-        description: message,
-        variant: "error",
-      });
+      toast({ title: "Import failed", description: message, variant: "error" });
     } finally {
       setUploading(false);
       setValidating(false);
@@ -98,7 +305,55 @@ export default function ImportReview() {
       const message = err instanceof Error ? err.message : "Validation failed.";
       setError(message);
       toast({ title: "Validation failed", description: message, variant: "error" });
-    } finally { setValidating(false); }
+    } finally {
+      setValidating(false);
+    }
+  }
+
+  async function saveChanges() {
+    if (!session || Object.keys(dirtyRows).length === 0) return;
+    setSavingRows(true);
+    setError("");
+    let savedCount = 0;
+    try {
+      for (const [rowId, data] of Object.entries(dirtyRows)) {
+        const result = await updateImportRow(session.id, rowId, data);
+        setRows((current) => current.map((row) => row.id === rowId ? result.row : row));
+        setDirtyRows((current) => {
+          const next = { ...current };
+          delete next[rowId];
+          return next;
+        });
+        setDirtyFields((current) => {
+          const next = { ...current };
+          delete next[rowId];
+          return next;
+        });
+        savedCount += 1;
+      }
+      setSession((current) => current ? {
+        ...current,
+        status: "UPLOADED",
+        validRows: 0,
+        invalidRows: 0,
+        duplicateRows: 0,
+      } : current);
+      toast({
+        title: "Changes saved",
+        description: `Saved changes to ${savedCount} row(s). Revalidate to refresh validation results.`,
+        variant: "success",
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not save all row changes.";
+      setError(message);
+      toast({
+        title: savedCount ? "Some changes were saved" : "Could not save changes",
+        description: `${savedCount} row(s) saved. Remaining edits are still available to retry. ${message}`,
+        variant: "error",
+      });
+    } finally {
+      setSavingRows(false);
+    }
   }
 
   async function handleCommit() {
@@ -110,6 +365,8 @@ export default function ImportReview() {
       setSession(result.import);
       setPage(1);
       setStatus("ALL");
+      setDirtyRows({});
+      setDirtyFields({});
       await loadRows(session.id);
       toast({
         title: result.import.status === "COMMITTED" ? "Import completed" : "Import partially completed",
@@ -125,48 +382,16 @@ export default function ImportReview() {
     }
   }
 
-  function startEditing(row: ImportRowView) {
-    setEditingRowId(row.id);
-    setDraftData({ ...row.data });
-    setError("");
-  }
-
-  function cancelEditing() {
-    setEditingRowId(null);
-    setDraftData({});
-  }
-
-  async function saveRow(rowId: string) {
-    if (!session) return;
-    setSavingRow(true);
-    setError("");
-    try {
-      const result = await updateImportRow(session.id, rowId, draftData);
-      setRows((current) => current.map((row) => row.id === rowId ? result.row : row));
-      setSession((current) => current ? {
-        ...current,
-        status: "UPLOADED",
-        validRows: 0,
-        invalidRows: 0,
-        duplicateRows: 0,
-      } : current);
-      cancelEditing();
-      toast({
-        title: "Row changes saved",
-        description: "Revalidate the import to refresh row statuses and errors.",
-        variant: "success",
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Could not save row changes.";
-      setError(message);
-      toast({ title: "Could not save row", description: message, variant: "error" });
-    } finally {
-      setSavingRow(false);
-    }
-  }
-
   function resetImport() {
-    setSession(null); setFile(null); setRows([]); setPage(1); setStatus("ALL"); setSearch(""); setError(""); cancelEditing();
+    setSession(null);
+    setFile(null);
+    setRows([]);
+    setPage(1);
+    setStatus("ALL");
+    setSearch("");
+    setError("");
+    setDirtyRows({});
+    setDirtyFields({});
   }
 
   const chooseFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -181,95 +406,132 @@ export default function ImportReview() {
       setFile(null);
       return;
     }
-    setError(""); setFile(selected);
+    setError("");
+    setFile(selected);
   };
 
-  if (!session) return <section className="mx-auto max-w-3xl space-y-5">
-    <div><Badge variant="default">Import · Step 1</Badge><h2 className="mt-3 text-xl font-semibold text-slate-950">Upload product spreadsheet</h2><p className="mt-1 text-sm text-slate-500">Upload CSV or XLSX. The server parses and stages rows without loading the whole file into the browser.</p></div>
-    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 sm:p-9">
-      <label className="block text-sm font-medium text-slate-700">Choose CSV or Excel file<input className="mt-3 block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white" type="file" accept=".csv,.xlsx" onChange={chooseFile}/></label>
-      {file && <p className="mt-3 text-sm text-slate-600">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB</p>}
-      <p className="mt-3 text-xs text-slate-400">Maximum size: 50 MB</p>
-      {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
-      <Button className="mt-5 w-full" disabled={!file || uploading} onClick={handleUpload}>{uploading ? validating ? "Validating rows…" : "Uploading and staging…" : "Upload and validate"}</Button>
-    </div>
-  </section>;
+  if (!session) {
+    return (
+      <section className="mx-auto max-w-3xl space-y-5">
+        <div>
+          <Badge variant="default">Import · Step 1</Badge>
+          <h2 className="mt-3 text-xl font-semibold text-slate-950">Upload product spreadsheet</h2>
+          <p className="mt-1 text-sm text-slate-500">Upload CSV or XLSX. The server parses and stages rows without loading the whole file into the browser.</p>
+        </div>
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 sm:p-9">
+          <label className="block text-sm font-medium text-slate-700">
+            Choose CSV or Excel file
+            <input className="mt-3 block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white" type="file" accept=".csv,.xlsx" onChange={chooseFile} />
+          </label>
+          {file && <p className="mt-3 text-sm text-slate-600">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB</p>}
+          <p className="mt-3 text-xs text-slate-400">Maximum size: 50 MB</p>
+          {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+          <Button className="mt-5 w-full" disabled={!file || uploading} onClick={handleUpload}>
+            {uploading ? validating ? "Validating rows…" : "Uploading and staging…" : "Upload and validate"}
+          </Button>
+        </div>
+      </section>
+    );
+  }
 
-  return <section className="space-y-5">
-    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-      <div><Badge variant="default">Import · Step 2</Badge><h2 className="mt-2 text-xl font-semibold text-slate-950">Review imported rows</h2><p className="mt-1 text-sm text-slate-500">{session.fileName} · {session.totalRows.toLocaleString()} rows staged</p></div>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={resetImport}>Start another import</Button><Button variant="outline" disabled={validating || committing || savingRow || session.status === "COMMITTED"} onClick={rerunValidation}>{validating ? "Validating…" : "Revalidate"}</Button><Button disabled={validating || committing || savingRow || session.status === "COMMITTED" || session.validRows === 0 || !["READY_FOR_REVIEW", "PARTIALLY_COMMITTED"].includes(session.status)} onClick={() => void handleCommit()}>{committing ? "Committing…" : session.status === "PARTIALLY_COMMITTED" ? "Retry failed rows" : "Import valid rows"}</Button></div>
-    </div>
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <div className="rounded-xl border border-slate-200 p-4"><p className="text-xs text-slate-500">Total rows</p><strong className="mt-1 block text-2xl">{session.totalRows}</strong></div>
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"><p className="text-xs text-emerald-700">Valid</p><strong className="mt-1 block text-2xl text-emerald-700">{session.validRows}</strong></div>
-      <div className="rounded-xl border border-red-200 bg-red-50/50 p-4"><p className="text-xs text-red-700">Invalid</p><strong className="mt-1 block text-2xl text-red-700">{session.invalidRows}</strong></div>
-      <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4"><p className="text-xs text-amber-700">Duplicates</p><strong className="mt-1 block text-2xl text-amber-700">{session.duplicateRows}</strong></div>
-    </div>
-    {(session.importedRows !== undefined || session.failedRows !== undefined) && <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"><p className="text-xs text-emerald-700">Imported</p><strong className="mt-1 block text-2xl text-emerald-700">{session.importedRows ?? 0}</strong></div>
-      <div className="rounded-xl border border-red-200 bg-red-50/50 p-4"><p className="text-xs text-red-700">Commit failures</p><strong className="mt-1 block text-2xl text-red-700">{session.failedRows ?? 0}</strong></div>
-    </div>}
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <Input className="sm:max-w-sm" placeholder="Search SKU or product name…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }}/>
-      <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">{statuses.map((item) => <button key={item} onClick={() => { setStatus(item); setPage(1); }} className={`rounded-md px-3 py-2 text-xs font-medium ${status === item ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{item === "ALL" ? "All rows" : item === "FAILED" ? "Commit failed" : item[0] + item.slice(1).toLowerCase()}</button>)}</div>
-    </div>
-    {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-    <div className="overflow-hidden rounded-xl border border-slate-200">
-      <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["Row","SKU","Product","Barcode","Brand","Description","Category","Unit","Cost","Selling","Quantity","Status","Issues","Actions"].map((heading) => <th key={heading} className="border-b border-slate-200 px-3 py-3 font-semibold">{heading}</th>)}</tr></thead>
-        <tbody className="divide-y divide-slate-100 bg-white">
-          {rows.map((row) => {
-            const data = row.data ?? {};
-            const isEditing = editingRowId === row.id;
-            const matchingKey = (...aliases: string[]) => Object.keys(data).find((key) =>
-              aliases.includes(key.toLowerCase().replace(/[^a-z0-9]/g, ""))
-            ) ?? aliases[0];
-            const value = (...keys: string[]) => {
-              const key = matchingKey(...keys);
-              const current = isEditing ? draftData[key] : data[key];
-              return current == null || current === "" ? "—" : String(current);
-            };
-            const editable = (...aliases: string[]) => {
-              const key = matchingKey(...aliases);
-              return <Input
-                className="h-8 min-w-24 px-2 text-xs"
-                value={String(draftData[key] ?? "")}
-                onChange={(event) => setDraftData((current) => ({ ...current, [key]: event.target.value }))}
-                aria-label={aliases[0]}
-              />;
-            };
-            const errors = row.fieldErrors ? Object.entries(row.fieldErrors).flatMap(([field, messages]) => messages.map((message) => `${field}: ${message}`)) : [];
-            return <tr key={row.id} className="align-top hover:bg-slate-50/70">
-              <td className="px-3 py-3 tabular-nums text-slate-500">{row.rowNumber}</td>
-              <td className="px-3 py-3 font-mono text-xs">{isEditing ? editable("sku","productsku","itemsku","code","productcode") : row.sku ?? "—"}</td>
-              <td className="px-3 py-3 font-medium">{isEditing ? editable("name","productname","itemname","title") : row.name ?? "—"}</td>
-              <td className="px-3 py-3">{isEditing ? editable("barcode","ean","upc","gtin") : row.barcode ?? "—"}</td>
-              <td className="px-3 py-3">{isEditing ? editable("brand","brandname") : value("brand","brandname")}</td>
-              <td className="px-3 py-3">{isEditing ? editable("description","productdescription") : value("description","productdescription")}</td>
-              <td className="px-3 py-3">{isEditing ? editable("category","categoryname","productcategory") : value("category","categoryname","productcategory")}</td>
-              <td className="px-3 py-3">{isEditing ? editable("unit","unitname","uom") : value("unit","unitname","uom")}</td>
-              <td className="px-3 py-3 tabular-nums">{isEditing ? editable("costprice","cost","purchaseprice","buyingprice") : value("costprice","cost","purchaseprice","buyingprice")}</td>
-              <td className="px-3 py-3 tabular-nums">{isEditing ? editable("sellingprice","saleprice","retailprice","price") : value("sellingprice","saleprice","retailprice","price")}</td>
-              <td className="px-3 py-3 tabular-nums">{isEditing ? editable("quantity","qty","stock","openingstock") : value("quantity","qty","stock","openingstock")}</td>
-              <td className="px-3 py-3"><Badge variant={statusVariant(row.status)}>{row.status}</Badge></td>
-              <td className="max-w-64 px-3 py-3 text-xs text-red-700">{errors.length ? errors.join(" · ") : "—"}</td>
-              <td className="px-3 py-3">
-                <div className="flex gap-1">
-                  {isEditing ? <>
-                    <Button size="sm" disabled={savingRow} onClick={() => void saveRow(row.id)}>{savingRow ? "Saving…" : "Save"}</Button>
-                    <Button size="sm" variant="outline" disabled={savingRow} onClick={cancelEditing}>Cancel</Button>
-                  </> : <Button size="sm" variant="outline" disabled={Boolean(editingRowId) || row.status === "IMPORTED" || validating} onClick={() => startEditing(row)}>Edit</Button>}
-                </div>
-              </td>
-            </tr>;
-          })}
-          {!loading && rows.length === 0 && <tr><td colSpan={14} className="px-4 py-12 text-center text-slate-500">No rows match these filters.</td></tr>}
-          {loading && <tr><td colSpan={14} className="px-4 py-12 text-center text-slate-500">Loading rows…</td></tr>}
-        </tbody>
-      </table></div>
-      <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center"><p className="text-xs text-slate-500">Showing {rows.length} of {total.toLocaleString()} rows · Page {page} of {totalPages}</p><div className="flex gap-2"><Button size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Previous</Button><Button size="sm" variant="outline" disabled={page >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>Next</Button></div></div>
-    </div>
-    <p className="text-xs text-slate-400">Edit a row, save your corrections, then revalidate the import to refresh its status and field errors. Imported rows cannot be edited.</p>
-  </section>;
+  const dirtyCount = Object.keys(dirtyRows).length;
+  const canEdit = session.status !== "COMMITTED";
+
+  return (
+    <section className="space-y-5">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+        <div>
+          <Badge variant="default">Import · Step 2</Badge>
+          <h2 className="mt-2 text-xl font-semibold text-slate-950">Review imported rows</h2>
+          <p className="mt-1 text-sm text-slate-500">{session.fileName} · {session.totalRows.toLocaleString()} rows staged</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={savingRows || committing} onClick={resetImport}>Start another import</Button>
+          <Button variant="outline" disabled={validating || committing || savingRows || dirtyCount > 0 || session.status === "COMMITTED"} onClick={rerunValidation}>
+            {validating ? "Validating…" : "Revalidate"}
+          </Button>
+          <Button disabled={validating || committing || savingRows || dirtyCount > 0 || session.status === "COMMITTED" || session.validRows === 0 || !["READY_FOR_REVIEW", "PARTIALLY_COMMITTED"].includes(session.status)} onClick={() => void handleCommit()}>
+            {committing ? "Committing…" : session.status === "PARTIALLY_COMMITTED" ? "Retry failed rows" : "Import valid rows"}
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 p-4"><p className="text-xs text-slate-500">Total rows</p><strong className="mt-1 block text-2xl">{session.totalRows}</strong></div>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"><p className="text-xs text-emerald-700">Valid</p><strong className="mt-1 block text-2xl text-emerald-700">{session.validRows}</strong></div>
+        <div className="rounded-xl border border-red-200 bg-red-50/50 p-4"><p className="text-xs text-red-700">Invalid</p><strong className="mt-1 block text-2xl text-red-700">{session.invalidRows}</strong></div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4"><p className="text-xs text-amber-700">Duplicates</p><strong className="mt-1 block text-2xl text-amber-700">{session.duplicateRows}</strong></div>
+      </div>
+
+      {(session.importedRows !== undefined || session.failedRows !== undefined) && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"><p className="text-xs text-emerald-700">Imported</p><strong className="mt-1 block text-2xl text-emerald-700">{session.importedRows ?? 0}</strong></div>
+          <div className="rounded-xl border border-red-200 bg-red-50/50 p-4"><p className="text-xs text-red-700">Commit failures</p><strong className="mt-1 block text-2xl text-red-700">{session.failedRows ?? 0}</strong></div>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Input className="sm:max-w-sm" placeholder="Search SKU or product name…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+        <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
+          {statuses.map((item) => (
+            <button key={item} onClick={() => { setStatus(item); setPage(1); }} className={`rounded-md px-3 py-2 text-xs font-medium ${status === item ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
+              {item === "ALL" ? "All rows" : item === "FAILED" ? "Commit failed" : item[0] + item.slice(1).toLowerCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
+      <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="text-sm text-slate-600">
+          <strong className="font-semibold text-slate-900">Edit directly in the grid.</strong>
+          {" "}Click a cell to edit it. Category and Unit use your business catalogue options.
+          {dirtyCount > 0 && <span className="ml-2 font-medium text-blue-700">{dirtyCount} row(s) with unsaved edits</span>}
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button size="sm" variant="outline" disabled={!dirtyCount || savingRows} onClick={() => { setDirtyRows({}); setDirtyFields({}); }}>Discard edits</Button>
+          <Button size="sm" disabled={!dirtyCount || savingRows || !canEdit} onClick={() => void saveChanges()}>{savingRows ? "Saving…" : `Save changes (${dirtyCount})`}</Button>
+          <Button size="sm" variant="outline" disabled={loadingLookups} onClick={() => void loadLookups()}>{loadingLookups ? "Refreshing…" : "Refresh options"}</Button>
+        </div>
+      </div>
+
+      {(categories.length === 0 || units.length === 0) && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          {categories.length === 0 ? "No categories are available. " : ""}
+          {units.length === 0 ? "No units are available. " : ""}
+          Create them in Product catalog, then select Refresh options here.
+        </p>
+      )}
+
+      <div className="overflow-hidden rounded-xl border border-slate-200">
+        <div className="inventory-grid">
+          <AgGridReact<GridRow>
+            theme={themeQuartz}
+            rowData={gridRows}
+            columnDefs={columnDefs}
+            defaultColDef={{ resizable: true, sortable: false, suppressMovable: false, wrapHeaderText: true, autoHeaderHeight: true }}
+            getRowId={(params) => params.data.id}
+            singleClickEdit
+            stopEditingWhenCellsLoseFocus
+            readOnlyEdit={false}
+            onCellValueChanged={handleCellValueChanged}
+            overlayNoRowsTemplate={loading ? "Loading rows…" : "No rows match these filters."}
+            loading={loading}
+          />
+        </div>
+        <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center">
+          <p className="text-xs text-slate-500">Showing {rows.length} of {total.toLocaleString()} rows · Page {page} of {totalPages}</p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Previous</Button>
+            <Button size="sm" variant="outline" disabled={page >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>Next</Button>
+          </div>
+        </div>
+      </div>
+
+      <p className="text-xs text-slate-400">
+        Changes are staged locally until you select Save changes. Saved rows must be revalidated before they can be imported. Imported rows cannot be edited.
+      </p>
+    </section>
+  );
 }
