@@ -105,6 +105,18 @@ router.post("/", upload.single("file"), async (req, res, next) => {
             })
                 .catch(() => undefined);
         }
+        const message = error instanceof Error ? error.message : "";
+        const isFileContentError =
+            /file is empty|no header row|no data rows|first row must contain column headers|spreadsheet is empty|spreadsheet contains headers but no data rows/i.test(message);
+
+        if (isFileContentError) {
+            res.status(400).json({
+                success: false,
+                message,
+            });
+            return;
+        }
+
         next(error);
     }
     finally {
