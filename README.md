@@ -1,46 +1,85 @@
-
 # Inventory Management System
 
-A MERN-stack inventory management application that allows users to import inventory data from CSV files, review and edit records in a spreadsheet-style interface, validate changes, and explicitly finalize them into MongoDB.
+A tenant-aware inventory management application with business onboarding, authentication, product/catalog management, and a staged CSV/XLSX import workflow. Uploaded rows are stored in PostgreSQL, reviewed and corrected in a paginated grid, validated on the server, and committed as products in batches.
 
 ## Features
 
-- CSV upload with automatic header mapping and data preview.
-- Persistent import staging sessions.
-- Spreadsheet-style editing using AG Grid.
-- Inline cell editing, sorting, filtering, pagination, and column resizing.
-- Add, duplicate, delete, and bulk-edit records.
-- Search inventory records by SKU, product name, brand, and category.
-- Detect new, modified, deleted, unchanged, and invalid records.
-- Backend validation for required fields, duplicate SKUs, numeric values, and inventory status.
-- Review import summaries before finalization.
-- Explicit confirmation before applying changes to saved inventory.
-- Saved inventory management with search, filtering, sorting, and inline editing.
+- Business registration and sign-in with cookie-based sessions.
+- Tenant-scoped users, categories, units, products, and import data.
+- Product catalog management with server-side pagination and search.
+- Category and unit creation, editing, and deletion.
+- CSV and XLSX uploads (up to 50 MB).
+- Streaming file parsing and batched staging for large imports.
+- Header normalization and common aliases for product fields.
+- Server-side validation with field-level errors.
+- AG Grid review with cell editing, save, and revalidation.
+- Server-side pagination, status filters, and SKU/name search.
+- Duplicate SKU detection within the import and against the tenant's product catalog.
+- Batch product commits with individual-row fallback when a batch fails.
+- Failed-row tracking so failed rows can be corrected and retried.
 
 ## Technology Stack
 
-### Frontend
-- React
-- TypeScript
-- Vite
-- Tailwind CSS
-- AG Grid Community
+| Area | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Vite |
+| Styling and UI | Tailwind CSS, AG Grid |
+| Backend | Node.js, Express (ES modules) |
+| Database | PostgreSQL, Prisma ORM |
+| File imports | Multer, csv-parse, ExcelJS |
+| Authentication | bcrypt, HTTP-only session cookie |
 
-### Backend
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose
-- Multer
-- CSV Parse
+## Repository Structure
+
+```text
+inventory-management-system/
+├── backend/
+│   ├── prisma/
+│   │   ├── migrations/
+│   │   └── schema.prisma
+│   ├── src/
+│   │   ├── lib/
+│   │   │   ├── import-parser.js
+│   │   │   └── prisma.js
+│   │   ├── middleware/
+│   │   │   └── auth.js
+│   │   ├── routes/
+│   │   │   ├── auth.js
+│   │   │   ├── categories.js
+│   │   │   ├── imports.js
+│   │   │   ├── products.js
+│   │   │   └── units.js
+│   │   └── index.js
+│   ├── .env.example
+│   └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── ui/
+│   │   │   ├── AuthScreen.tsx
+│   │   │   ├── CatalogManagement.tsx
+│   │   │   └── ImportReview.tsx
+│   │   ├── context/
+│   │   │   └── AuthContext.tsx
+│   │   ├── services/
+│   │   │   ├── auth.ts
+│   │   │   ├── catalog.ts
+│   │   │   └── imports.ts
+│   │   ├── App.tsx
+│   │   ├── index.css
+│   │   └── main.tsx
+│   ├── .env.example
+│   └── package.json
+├── sample-data/
+│   └── inventory-sample.csv
+└── README.md
+```
 
 ## Requirements
 
-Make sure the following are installed before setting up the project:
-
-- Node.js 20 or later recommended
+- Node.js (a current LTS release is recommended)
 - npm
-- MongoDB (local installation or MongoDB Atlas account)
+- PostgreSQL database (local PostgreSQL or a hosted provider such as Neon)
 - Git
 
 ## Installation and Setup
@@ -49,834 +88,307 @@ Make sure the following are installed before setting up the project:
 
 ```bash
 git clone https://github.com/Sheikh-Faraz-01/inventory-management-system.git
-
 cd inventory-management-system
 ```
 
-Switch to the development branch if you want to use the version documented here:
+To use the import-row-editing development branch:
 
 ```bash
-git checkout ui/tailwind-shadcn-refresh
+git checkout feature/import-row-editing
 ```
 
-### 2. Backend Setup
-
-Navigate to the backend directory:
+### 2. Configure the backend
 
 ```bash
 cd backend
-```
-
-Install dependencies:
-
-```bash
 npm install
 ```
 
-Create your environment file:
+Create `.env` from the example file:
 
+**Windows PowerShell:**
+```powershell
+Copy-Item .env.example .env
+```
+
+**macOS/Linux:**
 ```bash
 cp .env.example .env
 ```
 
-On Windows Command Prompt, you can use:
-
-```cmd
-copy .env.example .env
-```
-
-Configure the environment variables in `backend/.env`:
+Set the active backend variables in `backend/.env`:
 
 ```env
-PORT=5000
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE?schema=public"
+TSPORT=5001
 CLIENT_URL=http://localhost:5173
-MONGODB_URI=your_mongodb_connection_string
 ```
 
-Start the backend development server:
+- `DATABASE_URL`: PostgreSQL connection string used by Prisma.
+- `TSPORT`: API port. The server defaults to `5001` when this variable and `PORT` are not set.
+- `CLIENT_URL`: exact frontend origin allowed by CORS and the trusted-origin check.
+
+Generate the Prisma client and apply the existing migrations to your development database:
+
+```bash
+npx prisma generate
+npx prisma migrate dev
+```
+
+Start the backend:
 
 ```bash
 npm run dev
 ```
 
-The backend runs on:
+The API will normally be available at `http://localhost:5001`.
 
-```text
-http://localhost:5000
-```
+### 3. Configure the frontend
 
-Check whether the API is running:
-
-```text
-GET http://localhost:5000/api/health
-```
-
-### 3. Frontend Setup
-
-Open another terminal and navigate to the frontend directory:
+Open a second terminal from the repository root:
 
 ```bash
 cd frontend
-```
-
-Install dependencies:
-
-```bash
 npm install
 ```
 
 Create the frontend environment file:
 
+**Windows PowerShell:**
+```powershell
+Copy-Item .env.example .env
+```
+
+**macOS/Linux:**
 ```bash
 cp .env.example .env
 ```
 
-On Windows Command Prompt:
-
-```cmd
-copy .env.example .env
-```
-
-Configure `frontend/.env`:
+Set the tenant-aware API URL in `frontend/.env`:
 
 ```env
-VITE_API_URL=http://localhost:5000/api
+VITE_TENANT_API_URL=http://localhost:5001/api
 ```
 
-Start the frontend development server:
+Start the frontend:
 
 ```bash
 npm run dev
 ```
 
-Open the local URL displayed by Vite, usually:
-
-```text
-http://localhost:5173
-```
+Open the local URL printed by Vite (normally `http://localhost:5173`).
 
 ## Environment Variables
 
-The application uses separate environment files for the frontend and backend.
+### Backend — `backend/.env`
 
-### Backend Environment Variables
-
-File: `backend/.env`
-
-| Variable | Description | Example |
+| Variable | Purpose | Example |
 |---|---|---|
-| `PORT` | Port on which the Express server runs. Defaults to 5000. | `5000` |
-| `CLIENT_URL` | Frontend origin allowed by the CORS configuration. | `http://localhost:5173` |
-| `MONGODB_URI` | MongoDB connection string. | `mongodb://127.0.0.1:27017/inventory` |
+| `DATABASE_URL` | PostgreSQL connection string for Prisma | `postgresql://USER:PASSWORD@HOST:5432/DATABASE?schema=public` |
+| `TSPORT` | Port for the tenant-aware API | `5001` |
+| `CLIENT_URL` | Allowed frontend origin | `http://localhost:5173` |
 
-### Frontend Environment Variables
+### Frontend — `frontend/.env`
 
-File: `frontend/.env`
-
-| Variable | Description | Example |
+| Variable | Purpose | Example |
 |---|---|---|
-| `VITE_API_URL` | Base URL used by the frontend to communicate with the backend API. | `http://localhost:5000/api` |
+| `VITE_TENANT_API_URL` | Base URL for authentication, catalog, and import APIs | `http://localhost:5001/api` |
 
-**Important:**
-- Never commit `.env` files or expose database credentials.
-- Use the provided `.env.example` files as templates.
-- In production, update `CLIENT_URL` to the deployed frontend origin.
-- Update `VITE_API_URL` to the deployed backend API URL.
-- Keep the `/api` prefix in `VITE_API_URL`.
+Do not commit real `.env` files or share database credentials. Use the example files as templates. In deployment, set the frontend API URL to the deployed backend's `/api` URL and set `CLIENT_URL` to the exact deployed frontend origin (without an extra trailing slash).
 
-## Project Structure
+## Database and Tenant Isolation
 
-```text
-inventory-management-system/
-│
-├── backend/
-│   ├── src/
-│   │   ├── config/
-│   │   │   └── db.js
-│   │   │
-│   │   ├── controllers/
-│   │   │   ├── importController.js
-│   │   │   └── inventoryController.js
-│   │   │
-│   │   ├── middleware/
-│   │   │   ├── errorMiddleware.js
-│   │   │   └── uploadMiddleware.js
-│   │   │
-│   │   ├── models/
-│   │   │   ├── ImportSession.js
-│   │   │   └── Inventory.js
-│   │   │
-│   │   ├── routes/
-│   │   │   ├── importRoutes.js
-│   │   │   └── inventoryRoutes.js
-│   │   │
-│   │   ├── services/
-│   │   │   ├── csvImportService.js
-│   │   │   └── validationService.js
-│   │   │
-│   │   ├── utils/
-│   │   │   └── asyncHandler.js
-│   │   │
-│   │   └── server.js
-│   │
-│   ├── .env.example
-│   └── package.json
-│
-├── frontend/
-│   ├── src/
-│   │   ├── assets/
-│   │   ├── components/
-│   │   ├── services/
-│   │   ├── types/
-│   │   ├── App.tsx
-│   │   ├── App.css
-│   │   ├── index.css
-│   │   └── main.tsx
-│   │
-│   ├── .env.example
-│   └── package.json
-│
-├── sample-data/
-│   └── inventory-sample.csv
-│
-├── .gitignore
-└── README.md
-```
+The application uses PostgreSQL through Prisma. Business data is associated with a tenant, and authenticated API queries are scoped to the tenant identified by the session.
 
-### Backend Directory Responsibilities
+Important models include:
 
-| Directory | Responsibility |
-|---|---|
-| `config/` | Database connection configuration. |
-| `controllers/` | Handles API requests and application logic. |
-| `middleware/` | Handles file uploads and centralized error responses. |
-| `models/` | Defines MongoDB schemas using Mongoose. |
-| `routes/` | Defines API endpoints and connects them to controllers. |
-| `services/` | Contains CSV parsing and inventory validation logic. |
-| `utils/` | Contains reusable utility functions. |
+- **Tenant** — a business account boundary.
+- **User** and **AuthSession** — account details and hashed session-token records.
+- **Category** and **Unit** — tenant-specific product catalog lookups.
+- **Product** — saved inventory products.
+- **ImportSession** — metadata and processing state for an uploaded file.
+- **ImportRow** — staged source data, validation errors, and row import status.
 
-### Frontend Directory Responsibilities
+The schema and migration history are in `backend/prisma/`. Do not use destructive database reset commands against a database containing data you need to preserve.
 
-| Directory | Responsibility |
-|---|---|
-| `components/` | Reusable UI components and application screens. |
-| `services/` | API communication with the backend. |
-| `types/` | TypeScript interfaces and type definitions. |
-| `assets/` | Static frontend assets. |
-| `App.tsx` | Main application component. |
-| `main.tsx` | Frontend entry point. |
+## Import File Format
 
-## CSV Import Format
+The importer accepts:
 
-The application accepts CSV files containing inventory records.
+- `.csv`
+- `.xlsx`
 
-### Required Columns
+The upload endpoint currently limits one uploaded file to 50 MB. XLSX processing reads the first worksheet. Both formats are parsed incrementally rather than loading the entire file into the browser.
 
-| Column | Description |
-|---|---|
-| `SKU` | Unique product identifier. |
-| `Product Name` | Name of the product. |
-| `Category` | Product category. |
-| `Cost Price` | Purchase or cost price. |
-| `Selling Price` | Selling price. |
-| `Quantity` | Available stock quantity. |
-| `Warehouse` | Warehouse or storage location. |
-| `Status` | Product status (`Active` or `Inactive`). |
+The first row must contain column headers, and the file must contain at least one data row.
 
-### Optional Columns
+### Product fields
 
-- `Brand`
-- `Supplier`
+The importer recognizes common aliases for these fields:
 
-CSV headers are normalized automatically. Spaces, underscores, and special characters are ignored when matching supported column names.
+| Field | Required | Notes |
+|---|---|---|
+| SKU | Yes | Must be unique within the tenant; matching is case-insensitive and trims surrounding whitespace. |
+| Name | Yes | Product name. |
+| Category | Yes | Must match a category already created for the business. |
+| Unit | Yes | Must match a unit already created for the business. |
+| Cost price | Yes | Non-negative amount with up to two decimal places. |
+| Selling price | Yes | Non-negative amount with up to two decimal places. |
+| Quantity | Yes | Non-negative whole number. |
+| Barcode | No | Duplicate barcodes are allowed. |
+| Brand | No | Optional product brand. |
+| Description | No | Optional product description. |
 
-For example, `Product Name`, `product_name`, and `Product-Name` are recognized as the same column.
+Header matching ignores spaces, underscores, hyphens, and other punctuation and supports common alternate names such as `productsku`, `productname`, `purchaseprice`, and `qty`.
 
-A sample CSV containing 150 inventory records is available at:
-
-```text
-sample-data/inventory-sample.csv
-```
+A sample CSV is available at `sample-data/inventory-sample.csv`. Ensure its category and unit values exist in the signed-in business before validating the import.
 
 ## Import Workflow
 
-1. Upload a CSV file through the frontend.
-2. The backend parses the CSV and maps its columns.
-3. A persistent staging session is created in MongoDB.
-4. Review imported records in the spreadsheet interface.
-5. Edit, add, duplicate, or delete staged records as required.
-6. Save staged changes and run backend validation.
-7. Correct any validation errors and validate again.
-8. Review the import summary, including new, modified, deleted, unchanged, and invalid records.
-9. Explicitly confirm finalization.
-10. The backend applies the approved changes to the saved inventory collection.
+1. Register a business or sign in.
+2. Create the categories and units needed by the products in the file.
+3. Upload a CSV or XLSX file.
+4. The backend streams the file and stages rows in batches.
+5. Validate the staged rows. The response identifies valid, invalid, and duplicate rows.
+6. Review the results in the grid. Edit individual cells and save row changes when corrections are needed.
+7. Revalidate after editing so row statuses and field errors are recalculated.
+8. Commit the valid rows.
+9. If a commit batch fails, the backend retries its rows individually to identify failures while preserving successful rows.
+10. Correct failed or otherwise unimported rows, revalidate, and retry as appropriate.
 
-Import sessions have different states:
+Each upload creates a new import session. A duplicate SKU already present in the product catalog will be rejected during validation; uploading the same file again does not reopen an earlier session.
 
-| Status | Description |
-|---|---|
-| `editing` | Records can be edited and validated. |
-| `validated` | Records passed validation and are ready for finalization. |
-| `finalized` | Changes have been applied to saved inventory. |
+## API Reference
 
-Unfinalized imports can be cancelled. Finalized imports cannot be cancelled because their changes have already been applied to inventory.
-
----
-
-# API Documentation
-
-## Base URL
-
-For local development:
+Base URL for local development:
 
 ```text
-http://localhost:5000/api
+http://localhost:5001/api
 ```
 
-All endpoints below are relative to this base URL.
+All business and import routes require an authenticated session. The browser session is sent using an HTTP-only cookie. The frontend request helpers use `credentials: "include"`.
 
-### Standard Error Response
+### Health
 
-The API returns errors in the following format:
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Check that the API process is running. |
+| GET | `/health/database` | Check database connectivity. |
 
-```json
-{
-  "success": false,
-  "message": "Error description"
-}
-```
+### Authentication
 
-Common HTTP status codes:
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/auth/register` | Create a business and its first owner account. |
+| POST | `/auth/login` | Sign in and create a session. |
+| POST | `/auth/logout` | End the current session. |
+| GET | `/auth/me` | Return the current authenticated user and tenant context. |
 
-| Status Code | Meaning |
-|---|---|
-| `200` | Request successful. |
-| `201` | Resource created successfully. |
-| `400` | Invalid request or operation not allowed. |
-| `404` | Requested resource not found. |
-| `413` | Uploaded file exceeds the configured size limit. |
-| `500` | Internal server error. |
+Registration expects `name`, `businessName`, `email`, and `password`. Passwords must contain at least eight characters.
 
-## 1. Health Check
+### Categories and units
 
-Checks whether the backend API is running.
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/categories` | List the current tenant's categories. |
+| POST | `/categories` | Create a category. |
+| PATCH | `/categories/:id` | Rename a category. |
+| DELETE | `/categories/:id` | Delete a category if it is not assigned to products. |
+| GET | `/units` | List the current tenant's units. |
+| POST | `/units` | Create a unit. |
+| PATCH | `/units/:id` | Update a unit's name or symbol. |
+| DELETE | `/units/:id` | Delete a unit if it is not assigned to products. |
 
-**Endpoint:**
+### Products
 
-```http
-GET /api/health
-```
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/products?page=1&pageSize=20&search=` | List products with server-side pagination and search. |
+| POST | `/products` | Create a product. |
+| PATCH | `/products/:id` | Update a product. |
+| DELETE | `/products/:id` | Delete a product. |
 
-**Successful Response — `200 OK`**
+### Imports
 
-```json
-{
-  "success": true,
-  "message": "Inventory API is running"
-}
-```
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/imports` | Upload a CSV/XLSX file using multipart field `file` and stage its rows. |
+| PATCH | `/imports/:id/rows/:rowId` | Save edited data for one staged row. |
+| POST | `/imports/:id/validate` | Validate unimported rows and update their statuses. |
+| GET | `/imports/:id/rows` | Retrieve a page of rows, optionally filtered by status and SKU/name search. |
+| POST | `/imports/:id/commit` | Commit valid rows in batches. |
 
-## 2. Import Endpoints
-
-### Upload CSV and Create Import Session
-
-Uploads a CSV file, parses its records, matches existing inventory using SKUs, and creates a staging session.
-
-**Endpoint:**
-
-```http
-POST /api/imports
-```
-
-**Content-Type:**
+Example row-list query:
 
 ```text
-multipart/form-data
+GET /imports/IMPORT_ID/rows?page=1&pageSize=25&status=INVALID&search=SKU
 ```
 
-**Request:**
+Supported row status filters are `ALL`, `PENDING`, `VALID`, `INVALID`, `DUPLICATE`, `IMPORTED`, and `FAILED`. The API caps page size at 100.
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `file` | File | Yes | CSV file containing inventory records. |
-
-Example using cURL:
+Example upload using cURL (after signing in and retaining the session cookie):
 
 ```bash
-curl -X POST http://localhost:5000/api/imports \
+curl -X POST http://localhost:5001/api/imports \
+  -b cookies.txt \
   -F "file=@inventory-sample.csv"
 ```
 
-**Successful Response — `201 Created`**
+A row edit request uses a `data` object containing the complete edited row values:
 
 ```json
 {
-  "success": true,
-  "message": "CSV imported successfully",
   "data": {
-    "importId": "IMPORT_SESSION_ID",
-    "fileName": "inventory-sample.csv",
-    "headers": [
-      "sku",
-      "productName",
-      "category",
-      "costPrice",
-      "sellingPrice",
-      "quantity",
-      "warehouse",
-      "status"
-    ],
-    "totalRecords": 150,
-    "records": []
+    "SKU": "SKU-1001",
+    "Product Name": "Example product",
+    "Category": "Electronics",
+    "Unit": "Piece",
+    "Cost Price": "12.50",
+    "Selling Price": "18.00",
+    "Quantity": "10"
   }
 }
 ```
 
-The `records` array contains the staged records created from the uploaded CSV.
+### Typical error responses
 
-### Get Import Session
+The API returns a JSON response with `success: false` and a human-readable `message` for request errors. Common status codes include:
 
-Retrieves an import session, including its staged records and current status.
-
-**Endpoint:**
-
-```http
-GET /api/imports/:id
-```
-
-**Path Parameters:**
-
-| Parameter | Description |
+| Status | Meaning |
 |---|---|
-| `id` | MongoDB ID of the import session. |
+| 400 | Invalid input or unsupported file content. |
+| 401 | Authentication is required or the session has expired. |
+| 403 | The request origin is not allowed. |
+| 404 | The tenant-scoped resource was not found. |
+| 409 | Conflict, such as duplicate SKU or an invalid workflow transition. |
+| 503 | Database health check failed. |
 
-**Successful Response — `200 OK`**
+## Development Commands
 
-```json
-{
-  "success": true,
-  "data": {
-    "_id": "IMPORT_SESSION_ID",
-    "fileName": "inventory-sample.csv",
-    "status": "editing",
-    "totalRecords": 150,
-    "records": []
-  }
-}
-```
+### Backend (run inside `backend/`)
 
-The `records` array contains the session's staged inventory records.
-
-### Update Staged Import Records
-
-Updates multiple staged records in one request. Supports editing fields, adding new rows, and marking records as deleted.
-
-**Endpoint:**
-
-```http
-PUT /api/imports/:id/records
-```
-
-**Content-Type:**
-
-```text
-application/json
-```
-
-**Request Body:**
-
-```json
-{
-  "records": [
-    {
-      "rowId": "ROW_ID_1",
-      "fields": {
-        "productName": "Updated Product Name",
-        "quantity": "25",
-        "sellingPrice": "1500"
-      }
-    },
-    {
-      "rowId": "NEW_ROW_ID",
-      "action": "new",
-      "fields": {
-        "sku": "SKU-NEW-001",
-        "productName": "New Product",
-        "category": "Electronics",
-        "costPrice": "800",
-        "sellingPrice": "1200",
-        "quantity": "10",
-        "warehouse": "Main Warehouse",
-        "status": "Active"
-      }
-    }
-  ]
-}
-```
-
-To mark an existing staged record as deleted:
-
-```json
-{
-  "records": [
-    {
-      "rowId": "ROW_ID_1",
-      "action": "deleted"
-    }
-  ]
-}
-```
-
-**Successful Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "message": "Import records updated successfully",
-  "data": []
-}
-```
-
-The `data` array contains the updated staged records.
-
-### Validate Import Session
-
-Validates the staged records against the backend validation rules.
-
-**Endpoint:**
-
-```http
-POST /api/imports/:id/validate
-```
-
-**Request Body:**
-
-No request body is required.
-
-**Successful Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "message": "All records passed validation",
-  "data": {
-    "importId": "IMPORT_SESSION_ID",
-    "status": "validated",
-    "totalRecords": 150,
-    "validRecords": 150,
-    "invalidRecords": 0,
-    "records": []
-  }
-}
-```
-
-If records contain errors, the response includes their validation errors and the session remains in the `editing` state.
-
-### Get Import Summary
-
-Returns a summary of staged records and whether the session can be finalized.
-
-**Endpoint:**
-
-```http
-GET /api/imports/:id/summary
-```
-
-**Successful Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "status": "validated",
-  "canFinalize": true,
-  "summary": {
-    "totalRecords": 150,
-    "newRecords": 20,
-    "modifiedRecords": 15,
-    "deletedRecords": 5,
-    "unchangedRecords": 110,
-    "invalidRecords": 0
-  }
-}
-```
-
-### Finalize Import
-
-Applies validated changes to the saved inventory collection.
-
-Explicit confirmation is required.
-
-**Endpoint:**
-
-```http
-POST /api/imports/:id/finalize
-```
-
-**Content-Type:**
-
-```text
-application/json
-```
-
-**Request Body:**
-
-```json
-{
-  "confirm": true
-}
-```
-
-**Successful Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "message": "Import finalized successfully.",
-  "summary": {
-    "totalRecords": 150,
-    "newRecords": 20,
-    "modifiedRecords": 15,
-    "deletedRecords": 5,
-    "unchangedRecords": 110
-  }
-}
-```
-
-Only validated sessions can be finalized. Invalid records or missing explicit confirmation prevent finalization.
-
-### Cancel Import Session
-
-Deletes an unfinalized staging session without changing saved inventory.
-
-**Endpoint:**
-
-```http
-DELETE /api/imports/:id
-```
-
-**Successful Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "message": "Import session cancelled and staged data discarded."
-}
-```
-
-A finalized import cannot be cancelled.
-
-## 3. Inventory Endpoints
-
-### Get All Inventory Records
-
-Retrieves all saved inventory records, sorted by creation date with newest records first.
-
-**Endpoint:**
-
-```http
-GET /api/inventory
-```
-
-**Successful Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "count": 1,
-  "data": [
-    {
-      "_id": "INVENTORY_RECORD_ID",
-      "sku": "SKU-001",
-      "productName": "Wireless Mouse",
-      "category": "Electronics",
-      "brand": "Example Brand",
-      "costPrice": 500,
-      "sellingPrice": 800,
-      "quantity": 25,
-      "warehouse": "Main Warehouse",
-      "supplier": "Example Supplier",
-      "status": "Active"
-    }
-  ]
-}
-```
-
-### Create Inventory Record
-
-Creates a new inventory record directly in the saved inventory collection.
-
-**Endpoint:**
-
-```http
-POST /api/inventory
-```
-
-**Content-Type:**
-
-```text
-application/json
-```
-
-**Request Body:**
-
-```json
-{
-  "sku": "SKU-002",
-  "productName": "Mechanical Keyboard",
-  "category": "Electronics",
-  "brand": "Example Brand",
-  "costPrice": 2000,
-  "sellingPrice": 3000,
-  "quantity": 15,
-  "warehouse": "Main Warehouse",
-  "supplier": "Example Supplier",
-  "status": "Active"
-}
-```
-
-**Successful Response — `201 Created`**
-
-```json
-{
-  "success": true,
-  "message": "Inventory record created successfully",
-  "data": {
-    "_id": "INVENTORY_RECORD_ID",
-    "sku": "SKU-002",
-    "productName": "Mechanical Keyboard",
-    "category": "Electronics",
-    "brand": "Example Brand",
-    "costPrice": 2000,
-    "sellingPrice": 3000,
-    "quantity": 15,
-    "warehouse": "Main Warehouse",
-    "supplier": "Example Supplier",
-    "status": "Active"
-  }
-}
-```
-
-### Update Inventory Record
-
-Updates an existing saved inventory record.
-
-**Endpoint:**
-
-```http
-PUT /api/inventory/:id
-```
-
-**Path Parameters:**
-
-| Parameter | Description |
+| Command | Purpose |
 |---|---|
-| `id` | MongoDB ID of the inventory record. |
+| `npm install` | Install backend dependencies. |
+| `npm run dev` | Start the API with Node watch mode. |
+| `npm start` | Start the API normally. |
+| `npm run build` | Run Node syntax checks on backend source files. |
+| `npx prisma generate` | Generate the Prisma client. |
+| `npx prisma migrate dev` | Apply development migrations. |
 
-**Request Body:**
+### Frontend (run inside `frontend/`)
 
-Only the fields that need to be updated are required.
-
-```json
-{
-  "quantity": 40,
-  "sellingPrice": 2800,
-  "status": "Active"
-}
-```
-
-**Successful Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "message": "Inventory item updated successfully.",
-  "data": {
-    "_id": "INVENTORY_RECORD_ID",
-    "sku": "SKU-002",
-    "productName": "Mechanical Keyboard",
-    "category": "Electronics",
-    "quantity": 40,
-    "sellingPrice": 2800,
-    "status": "Active"
-  }
-}
-```
-
-## Validation Rules
-
-The backend validates staged records before allowing finalization.
-
-The validation process checks:
-
-- Required fields are provided.
-- SKUs are unique.
-- Duplicate SKUs within the uploaded CSV are detected.
-- Cost price and selling price must be non-negative numbers.
-- Quantity must be a non-negative whole number.
-- Status must be either `Active` or `Inactive`.
-
-The inventory schema also enforces required fields, unique SKUs, non-negative prices and quantities, and valid status values.
-
-## Database Models
-
-### Inventory
-
-Stores finalized inventory records.
-
-Important fields include:
-
-- `sku`
-- `productName`
-- `category`
-- `brand`
-- `costPrice`
-- `sellingPrice`
-- `quantity`
-- `warehouse`
-- `supplier`
-- `status`
-
-The schema also maintains `createdAt` and `updatedAt` timestamps.
-
-### ImportSession
-
-Stores uploaded CSV files as staging sessions before finalization.
-
-Important fields include:
-
-- `fileName`
-- `status`
-- `totalRecords`
-- `records`
-
-Each staged record contains its row ID, inventory fields, action type, original inventory reference (when applicable), and validation errors.
-
-## Scripts
-
-### Backend
-
-| Command | Description |
+| Command | Purpose |
 |---|---|
-| `npm install` | Installs backend dependencies. |
-| `npm run dev` | Starts the backend development server using Nodemon. |
-| `npm start` | Starts the backend server. |
-
-### Frontend
-
-| Command | Description |
-|---|---|
-| `npm install` | Installs frontend dependencies. |
-| `npm run dev` | Starts the Vite development server. |
-| `npm run build` | Runs TypeScript build checks and creates the production frontend build. |
-| `npm run lint` | Runs Oxlint. |
-| `npm run preview` | Previews the production frontend build. |
+| `npm install` | Install frontend dependencies. |
+| `npm run dev` | Start the Vite development server. |
+| `npm run build` | Run TypeScript checks and create the production build. |
+| `npm run lint` | Run Oxlint. |
+| `npm run preview` | Preview the production build. |
 
 ## Notes
 
-- MongoDB is used to store import sessions and saved inventory records.
-- Imported records remain in staging until explicitly finalized.
-- Cancelling an unfinalized import discards its staged data.
-- Finalization applies new, modified, and deleted record operations to the inventory collection.
-- API errors are handled through centralized Express error middleware.
-- No automated test suite is currently defined in the project.
-- Run the frontend build and manually test the complete import and inventory workflows before deployment.
+- The backend is JavaScript using ES modules; the frontend is TypeScript.
+- The import flow is server-driven: the browser requests pages of staged rows rather than downloading the entire import at once.
+- Import-session resume after a browser refresh is not documented as a supported workflow.
+- Automated Vitest coverage has been deferred; verify changes with the build commands and the application's manual workflows.
