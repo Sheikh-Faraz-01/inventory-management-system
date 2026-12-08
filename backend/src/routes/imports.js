@@ -105,6 +105,18 @@ router.post("/", upload.single("file"), async (req, res, next) => {
             })
                 .catch(() => undefined);
         }
+        const message = error instanceof Error ? error.message : "";
+        const isFileContentError =
+            /file is empty|no header row|no data rows|first row must contain column headers|spreadsheet is empty|spreadsheet contains headers but no data rows/i.test(message);
+
+        if (isFileContentError) {
+            res.status(400).json({
+                success: false,
+                message,
+            });
+            return;
+        }
+
         next(error);
     }
     finally {
@@ -146,7 +158,7 @@ router.patch("/:id/rows/:rowId", async (req, res, next) => {
             return;
         }
 
-        if (["PROCESSING", "COMMITTING", "COMMITTED", "PARTIALLY_COMMITTED"].includes(session.status)) {
+        if (["PROCESSING", "COMMITTING", "COMMITTED"].includes(session.status)) {
             res.status(409).json({ success: false, message: "Rows cannot be edited while this import is processing or after it has been committed." });
             return;
         }
@@ -238,7 +250,7 @@ router.post("/:id/validate", async (req, res, next) => {
             res.status(404).json({ success: false, message: "Import session not found." });
             return;
         }
-        if (["COMMITTING", "COMMITTED", "PARTIALLY_COMMITTED"].includes(session.status)) {
+        if (["COMMITTING", "COMMITTED"].includes(session.status)) {
             res.status(409).json({ success: false, message: "This import can no longer be validated." });
             return;
         }
@@ -347,8 +359,8 @@ router.post("/:id/validate", async (req, res, next) => {
         }
         const updated = await prisma.importSession.update({
             where: { id: session.id },
-            data: { status: "READY_FOR_REVIEW", validRows, invalidRows, duplicateRows },
-            select: { id: true, fileName: true, status: true, totalRows: true, validRows: true, invalidRows: true, duplicateRows: true },
+            data: { status: "READY_FOR_REVIEW", validRows, invalidRows, duplicateRows, failedRows: 0 },
+            select: { id: true, fileName: true, status: true, totalRows: true, validRows: true, invalidRows: true, duplicateRows: true, importedRows: true, failedRows: true },
         });
         res.json({ success: true, message: "Import rows validated.", import: updated });
     }
@@ -360,6 +372,220 @@ router.post("/:id/validate", async (req, res, next) => {
         next(error);
     }
 });
+router.post("/:id/commit", async (req, res, next) => {
+    const tenantId = res.locals.auth.tenantId;
+    const importId = req.params.id;
+
+    try {
+        const session = await prisma.importSession.findFirst({
+            where: { id: importId, tenantId },
+            select: { id: true, status: true },
+        });
+
+        if (!session) {
+            res.status(404).json({ success: false, message: "Import session not found." });
+            return;
+        }
+
+        if (!["READY_FOR_REVIEW", "PARTIALLY_COMMITTED"].includes(session.status)) {
+            res.status(409).json({
+                success: false,
+                message: "Validate this import before committing its valid rows.",
+            });
+            return;
+        }
+
+        const validCount = await prisma.importRow.count({
+            where: { tenantId, importId, status: "VALID" },
+        });
+
+        if (validCount === 0) {
+            res.status(409).json({
+                success: false,
+                message: "There are no valid, unimported rows to commit. Correct and revalidate the remaining rows first.",
+            });
+            return;
+        }
+
+        const claimed = await prisma.importSession.updateMany({
+            where: {
+                id: importId,
+                tenantId,
+                status: { in: ["READY_FOR_REVIEW", "PARTIALLY_COMMITTED"] },
+            },
+            data: { status: "COMMITTING" },
+        });
+
+        if (claimed.count !== 1) {
+            res.status(409).json({
+                success: false,
+                message: "This import is already being processed. Refresh the import and try again.",
+            });
+            return;
+        }
+
+        const [categories, units] = await Promise.all([
+            prisma.category.findMany({ where: { tenantId }, select: { id: true, name: true } }),
+            prisma.unit.findMany({ where: { tenantId }, select: { id: true, name: true } }),
+        ]);
+        const categoryMap = new Map(categories.map((item) => [normalizeLookup(item.name), item.id]));
+        const unitMap = new Map(units.map((item) => [normalizeLookup(item.name), item.id]));
+
+        const productDataFor = (row) => {
+            const data = row.data;
+            const categoryName = readValue(data, ["category", "categoryname", "productcategory"]);
+            const unitName = readValue(data, ["unit", "unitname", "uom"]);
+            const categoryId = categoryMap.get(normalizeLookup(categoryName));
+            const unitId = unitMap.get(normalizeLookup(unitName));
+
+            if (!categoryId || !unitId) {
+                throw new Error("The selected category or unit no longer exists. Update the row and revalidate it.");
+            }
+
+            return {
+                tenantId,
+                sku: readValue(data, ["sku", "productsku", "itemsku", "code", "productcode"]).trim(),
+                name: readValue(data, ["name", "productname", "itemname", "title"]).trim(),
+                barcode: readValue(data, ["barcode", "ean", "upc", "gtin"]) || null,
+                brand: readValue(data, ["brand", "brandname"]) || null,
+                description: readValue(data, ["description", "productdescription"]) || null,
+                categoryId,
+                unitId,
+                costPrice: readValue(data, ["costprice", "cost", "purchaseprice", "buyingprice"]),
+                sellingPrice: readValue(data, ["sellingprice", "saleprice", "retailprice", "price"]),
+                quantity: Number(readValue(data, ["quantity", "qty", "stock", "openingstock"])),
+            };
+        };
+
+        const failureMessage = (error) => {
+            if (error?.code === "P2002") return "This SKU already exists in your product catalog.";
+            if (error?.code === "P2003") return "The selected category or unit is no longer available.";
+            if (error instanceof Error && error.message.startsWith("The selected category")) return error.message;
+            return "This row could not be imported. Review its values and try again.";
+        };
+
+        let lastRowNumber = 0;
+        let importedThisRun = 0;
+        let failedThisRun = 0;
+        const batchSize = 100;
+
+        while (true) {
+            const batch = await prisma.importRow.findMany({
+                where: { tenantId, importId, status: "VALID", rowNumber: { gt: lastRowNumber } },
+                orderBy: { rowNumber: "asc" },
+                take: batchSize,
+                select: { id: true, rowNumber: true, data: true },
+            });
+
+            if (batch.length === 0) break;
+            lastRowNumber = batch[batch.length - 1].rowNumber;
+
+            try {
+                await prisma.$transaction(async (tx) => {
+                    for (const row of batch) {
+                        await tx.product.create({ data: productDataFor(row) });
+                        await tx.importRow.update({
+                            where: { id: row.id },
+                            data: { status: "IMPORTED", importedAt: new Date(), fieldErrors: Prisma.JsonNull },
+                        });
+                    }
+                }, { maxWait: 10000, timeout: 60000 });
+                importedThisRun += batch.length;
+            }
+            catch {
+                // A failing row rolls back its batch. Retry individually to isolate failures
+                // while preserving successful rows as independent transactions.
+                for (const row of batch) {
+                    try {
+                        await prisma.$transaction(async (tx) => {
+                            await tx.product.create({ data: productDataFor(row) });
+                            await tx.importRow.update({
+                                where: { id: row.id },
+                                data: { status: "IMPORTED", importedAt: new Date(), fieldErrors: Prisma.JsonNull },
+                            });
+                        });
+                        importedThisRun += 1;
+                    }
+                    catch (error) {
+                        failedThisRun += 1;
+                        await prisma.importRow.update({
+                            where: { id: row.id },
+                            data: {
+                                status: "FAILED",
+                                fieldErrors: { commit: [failureMessage(error)] },
+                            },
+                        });
+                    }
+                }
+            }
+        }
+
+        const [importedRows, failedRows, remainingValidRows, remainingRows] = await Promise.all([
+            prisma.importRow.count({ where: { tenantId, importId, status: "IMPORTED" } }),
+            prisma.importRow.count({ where: { tenantId, importId, status: "FAILED" } }),
+            prisma.importRow.count({ where: { tenantId, importId, status: "VALID" } }),
+            prisma.importRow.count({ where: { tenantId, importId, status: { not: "IMPORTED" } } }),
+        ]);
+
+        // Keep the session open while any rows remain unimported, including rows
+        // that were invalid or duplicated during validation and still need correction.
+        const finalStatus = remainingRows > 0 ? "PARTIALLY_COMMITTED" : "COMMITTED";
+
+        const updated = await prisma.importSession.update({
+            where: { id: importId },
+            data: {
+                status: finalStatus,
+                importedRows,
+                failedRows,
+                validRows: remainingValidRows,
+            },
+            select: {
+                id: true,
+                fileName: true,
+                status: true,
+                totalRows: true,
+                validRows: true,
+                invalidRows: true,
+                duplicateRows: true,
+                importedRows: true,
+                failedRows: true,
+            },
+        });
+
+        res.json({
+            success: true,
+            message: failedRows > 0
+                ? `Imported ${importedThisRun} row(s). ${failedThisRun} row(s) failed and can be corrected before retrying.`
+                : `Successfully imported ${importedThisRun} row(s).`,
+            import: updated,
+            remainingValidRows,
+        });
+    }
+    catch (error) {
+        try {
+            const [importedRows, failedRows] = await Promise.all([
+                prisma.importRow.count({ where: { tenantId, importId, status: "IMPORTED" } }),
+                prisma.importRow.count({ where: { tenantId, importId, status: "FAILED" } }),
+            ]);
+            await prisma.importSession.updateMany({
+                where: { id: importId, tenantId, status: "COMMITTING" },
+                data: {
+                    status: importedRows > 0 ? "PARTIALLY_COMMITTED" : "FAILED",
+                    importedRows,
+                    failedRows,
+                },
+            });
+        }
+        catch {
+            await prisma.importSession.updateMany({
+                where: { id: importId, tenantId, status: "COMMITTING" },
+                data: { status: "FAILED" },
+            }).catch(() => undefined);
+        }
+        next(error);
+    }
+});
+
 router.get("/:id/rows", async (req, res, next) => {
     try {
         const tenantId = res.locals.auth.tenantId;
