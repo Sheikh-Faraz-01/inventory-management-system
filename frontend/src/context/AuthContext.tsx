@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+
 import {
   getCurrentUser,
   loginAccount,
@@ -35,14 +36,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [tenant, setTenant] = useState<AuthTenant | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const applySession = useCallback((data: { user: AuthUser; tenant: AuthTenant }) => {
-    setUser(data.user);
-    setTenant(data.tenant);
-  }, []);
+  const applySession = useCallback(
+    (data: { user: AuthUser; tenant: AuthTenant }) => {
+      setUser(data.user);
+      setTenant(data.tenant);
+    },
+    [],
+  );
 
   useEffect(() => {
     let active = true;
 
+    // Restore the existing server session when the application starts.
     getCurrentUser()
       .then((data) => {
         if (active) applySession(data);
@@ -58,19 +63,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
     return () => {
+      // Ignore the request result if this provider unmounts before it finishes.
       active = false;
     };
   }, [applySession]);
 
-  const login = useCallback(async (values: Credentials) => {
-    const data = await loginAccount(values);
-    applySession(data);
-  }, [applySession]);
+  const login = useCallback(
+    async (values: Credentials) => {
+      const data = await loginAccount(values);
+      applySession(data);
+    },
+    [applySession],
+  );
 
-  const register = useCallback(async (values: Registration) => {
-    const data = await registerAccount(values);
-    applySession(data);
-  }, [applySession]);
+  const register = useCallback(
+    async (values: Registration) => {
+      const data = await registerAccount(values);
+      applySession(data);
+    },
+    [applySession],
+  );
 
   const logout = useCallback(async () => {
     await logoutAccount();
@@ -83,11 +95,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, tenant, isLoading, login, register, logout],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth must be used within AuthProvider.");
+
+  if (!context) {
+    throw new Error("useAuth must be used within AuthProvider.");
+  }
+
   return context;
 }
