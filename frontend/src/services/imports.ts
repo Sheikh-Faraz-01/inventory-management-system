@@ -1,49 +1,121 @@
 const API_URL = import.meta.env.VITE_TENANT_API_URL;
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  if (!API_URL) throw new Error("Set VITE_TENANT_API_URL to your TypeScript API URL.");
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  if (!API_URL) {
+    throw new Error("Set VITE_TENANT_API_URL to your TypeScript API URL.");
+  }
+
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
     credentials: "include",
-    headers: { ...(options.body && !(options.body instanceof FormData) ? { "Content-Type": "application/json" } : {}), ...options.headers },
+    headers: {
+      // Let the browser set the multipart boundary for FormData uploads.
+      ...(options.body && !(options.body instanceof FormData)
+        ? { "Content-Type": "application/json" }
+        : {}),
+      ...options.headers,
+    },
   });
+
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || "The request could not be completed.");
+
+  if (!response.ok) {
+    throw new Error(data.message || "The request could not be completed.");
+  }
+
   return data as T;
 }
 
 export type ImportSessionView = {
-  id: string; fileName: string; status: string; totalRows: number;
-  validRows: number; invalidRows: number; duplicateRows: number; importedRows?: number; failedRows?: number; createdAt: string;
+  id: string;
+  fileName: string;
+  status: string;
+  totalRows: number;
+  validRows: number;
+  invalidRows: number;
+  duplicateRows: number;
+  importedRows?: number;
+  failedRows?: number;
+  createdAt: string;
 };
+
 export type ImportRowView = {
-  id: string; rowNumber: number; sku: string | null; barcode: string | null; name: string | null;
-  data: Record<string, unknown>; fieldErrors: Record<string, string[]> | null; status: string;
+  id: string;
+  rowNumber: number;
+  sku: string | null;
+  barcode: string | null;
+  name: string | null;
+  data: Record<string, unknown>;
+  fieldErrors: Record<string, string[]> | null;
+  status: string;
 };
-export type ImportPage = { rows: ImportRowView[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } };
+
+export type ImportPage = {
+  rows: ImportRowView[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+};
 
 export function uploadImportFile(file: File) {
-  const body = new FormData(); body.append("file", file);
-  return request<{ 
-    success: boolean; 
-    message: string; 
-    import: ImportSessionView 
+  const body = new FormData();
+  body.append("file", file);
+
+  return request<{
+    success: boolean;
+    message: string;
+    import: ImportSessionView;
   }>("/imports", { method: "POST", body });
-  
-}
-export function validateImport(id: string) {
-  return request<{ success: boolean; message: string; import: ImportSessionView }>(`/imports/${id}/validate`, { method: "POST" });
-}
-export function getImportRows(id: string, params: { page: number; pageSize: number; status: string; search: string }) {
-  const query = new URLSearchParams({ page: String(params.page), pageSize: String(params.pageSize), status: params.status, ...(params.search ? { search: params.search } : {}) });
-  return request<{ success: boolean } & ImportPage>(`/imports/${id}/rows?${query}`);
 }
 
-export function updateImportRow(id: string, rowId: string, data: Record<string, unknown>) {
-  return request<{ success: boolean; message: string; row: ImportRowView }>(
-    `/imports/${id}/rows/${rowId}`,
-    { method: "PATCH", body: JSON.stringify({ data }) }
+export function validateImport(id: string) {
+  return request<{
+    success: boolean;
+    message: string;
+    import: ImportSessionView;
+  }>(`/imports/${id}/validate`, { method: "POST" });
+}
+
+export function getImportRows(
+  id: string,
+  params: {
+    page: number;
+    pageSize: number;
+    status: string;
+    search: string;
+  },
+) {
+  const query = new URLSearchParams({
+    page: String(params.page),
+    pageSize: String(params.pageSize),
+    status: params.status,
+    ...(params.search ? { search: params.search } : {}),
+  });
+
+  return request<{ success: boolean } & ImportPage>(
+    `/imports/${id}/rows?${query}`,
   );
+}
+
+export function updateImportRow(
+  id: string,
+  rowId: string,
+  data: Record<string, unknown>,
+) {
+  return request<{
+    success: boolean;
+    message: string;
+    row: ImportRowView;
+  }>(`/imports/${id}/rows/${rowId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ data }),
+  });
 }
 
 export function commitImport(id: string) {
