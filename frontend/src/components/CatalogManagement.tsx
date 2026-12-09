@@ -9,6 +9,7 @@ import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
 import { useToast } from "./ui/toaster";
 import { Dialog } from "./ui/dialog";
+import { AlertDialog } from "./ui/alert-dialog";
 
 type Section = "products" | "categories" | "units";
 const emptyProduct: ProductInput = {
@@ -36,6 +37,8 @@ export default function CatalogManagement() {
   const [unitName, setUnitName] = useState("");
   const [unitSymbol, setUnitSymbol] = useState("");
   const [editingCatalog, setEditingCatalog] = useState<{ id: string; kind: "category" | "unit"; name: string; symbol: string } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ kind: "product" | "category" | "unit"; id: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { toast } = useToast();
 
   const notifyError = (error: unknown) => toast({
@@ -132,23 +135,31 @@ export default function CatalogManagement() {
     finally { setSaving(false); }
   }
 
-  async function removeCatalog(kind: "category" | "unit", id: string) {
-    if (!window.confirm(`Delete this ${kind}? It may be in use by products.`)) return;
-    try {
-      if (kind === "category") await deleteCategory(id);
-      else await deleteUnit(id);
-      await loadLookups();
-      toast({ title: `${kind === "category" ? "Category" : "Unit"} deleted`, variant: "success" });
-    } catch (error) { notifyError(error); }
+  function removeCatalog(kind: "category" | "unit", id: string) {
+    setPendingDelete({ kind, id });
   }
 
-  async function removeProduct(id: string) {
-    if (!window.confirm("Delete this product? This action cannot be undone.")) return;
+  function removeProduct(id: string) {
+    setPendingDelete({ kind: "product", id });
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
     try {
-      await deleteProduct(id);
-      await loadProducts();
-      toast({ title: "Product deleted", variant: "success" });
+      if (pendingDelete.kind === "product") {
+        await deleteProduct(pendingDelete.id);
+        await loadProducts();
+        toast({ title: "Product deleted", variant: "success" });
+      } else {
+        if (pendingDelete.kind === "category") await deleteCategory(pendingDelete.id);
+        else await deleteUnit(pendingDelete.id);
+        await loadLookups();
+        toast({ title: `${pendingDelete.kind === "category" ? "Category" : "Unit"} deleted`, variant: "success" });
+      }
+      setPendingDelete(null);
     } catch (error) { notifyError(error); }
+    finally { setDeleting(false); }
   }
 
   const tabs: { id: Section; label: string }[] = [
@@ -157,19 +168,19 @@ export default function CatalogManagement() {
 
   return (
     <section>
-      <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-5 dark:border-neutral-800 dark:from-neutral-900 dark:to-neutral-950 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Business catalogue</p>
-          <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-950">Products & settings</h2>
-          <p className="mt-1 text-sm text-slate-500">Manage your products, categories, and measurement units.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-neutral-500">Business catalogue</p>
+          <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-950 dark:text-white">Products & settings</h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">Manage your products, categories, and measurement units.</p>
         </div>
         {section === "products" && <Button onClick={startNewProduct}>Add product</Button>}
         {section === "categories" && <Button onClick={() => { setEditingCatalog(null); setCategoryName(""); setShowCategoryDialog(true); }}>Add category</Button>}
         {section === "units" && <Button onClick={() => { setEditingCatalog(null); setUnitName(""); setUnitSymbol(""); setShowUnitDialog(true); }}>Add unit</Button>}
       </div>
 
-      <div className="mb-5 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 sm:w-fit">
-        {tabs.map((tab) => <button key={tab.id} onClick={() => setSection(tab.id)} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${section === tab.id ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{tab.label}</button>)}
+      <div className="mb-5 flex w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-neutral-800 dark:bg-neutral-900 sm:w-fit">
+        {tabs.map((tab) => <button key={tab.id} onClick={() => setSection(tab.id)} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${section === tab.id ? "bg-white text-slate-950 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-slate-500 hover:bg-white/70 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"}`}>{tab.label}</button>)}
       </div>
 
       {section === "products" && <>
@@ -197,26 +208,26 @@ export default function CatalogManagement() {
           </form>
         </Dialog>
 
-        {loading ? <div className="py-16 text-center text-sm text-slate-500">Loading catalogue...</div> : <div className="overflow-hidden rounded-xl border border-slate-200">
+        {loading ? <div className="py-16 text-center text-sm text-slate-500">Loading catalogue...</div> : <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
           <div className="overflow-x-auto"><table className="w-full min-w-212.5 text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["SKU","Product","Category","Unit","Cost","Selling","Qty","Actions"].map((h) => <th key={h} className="border-b border-slate-200 px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
-              {products.map((p) => <tr key={p.id} className="hover:bg-slate-50/70">
-                <td className="px-4 py-3 font-mono text-xs text-slate-600">{p.sku}</td><td className="px-4 py-3 font-medium text-slate-900">{p.name}<div className="text-xs font-normal text-slate-400">{p.barcode || "No barcode"}</div></td><td className="px-4 py-3 text-slate-600">{p.category.name}</td><td className="px-4 py-3 text-slate-600">{p.unit.name}</td><td className="px-4 py-3 tabular-nums">{p.costPrice}</td><td className="px-4 py-3 tabular-nums">{p.sellingPrice}</td><td className="px-4 py-3 tabular-nums">{p.quantity}</td><td className="px-4 py-3"><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => startEditProduct(p)}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeProduct(p.id)}>Delete</Button></div></td>
+            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-neutral-900 dark:text-neutral-400"><tr>{["SKU","Product","Category","Unit","Cost","Selling","Qty","Actions"].map((h) => <th key={h} className="border-b border-slate-200 px-4 py-3 font-semibold dark:border-neutral-800">{h}</th>)}</tr></thead>
+            <tbody className="divide-y divide-slate-100 bg-white dark:divide-neutral-800 dark:bg-neutral-950">
+              {products.map((p) => <tr key={p.id} className="transition-colors duration-150 hover:bg-slate-50 dark:hover:bg-neutral-800/80">
+                <td className="px-4 py-3 font-mono text-xs text-slate-600 dark:text-neutral-300">{p.sku}</td><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{p.name}<div className="text-xs font-normal text-slate-400 dark:text-neutral-500">{p.barcode || "No barcode"}</div></td><td className="px-4 py-3 text-slate-600 dark:text-neutral-300">{p.category.name}</td><td className="px-4 py-3 text-slate-600">{p.unit.name}</td><td className="px-4 py-3 tabular-nums text-slate-700 dark:text-neutral-300">{p.costPrice}</td><td className="px-4 py-3 tabular-nums">{p.sellingPrice}</td><td className="px-4 py-3 tabular-nums">{p.quantity}</td><td className="px-4 py-3"><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => startEditProduct(p)}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeProduct(p.id)}>Delete</Button></div></td>
               </tr>)}
               {!products.length && <tr><td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-500">No products found. Add your first product to get started.</td></tr>}
             </tbody>
           </table></div>
-          <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center"><p className="text-xs text-slate-500">Page {page} of {totalPages} · {total.toLocaleString()} products</p><div className="flex gap-2"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button><Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</Button></div></div>
+          <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-4 py-3 dark:border-neutral-800 sm:flex-row sm:items-center"><p className="text-xs text-slate-500">Page {page} of {totalPages} · {total.toLocaleString()} products</p><div className="flex gap-2"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button><Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</Button></div></div>
         </div>}
       </>}
 
-      {section === "categories" && <div className="max-w-3xl">
-        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">{categories.map((c) => <div key={c.id} className="flex items-center justify-between gap-3 px-4 py-3"><span className="text-sm font-medium text-slate-800">{c.name}</span><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditingCatalog({ id: c.id, kind: "category", name: c.name, symbol: "" }); setCategoryName(c.name); setShowCategoryDialog(true); }}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeCatalog("category", c.id)}>Delete</Button></div></div>)}{!categories.length && <p className="p-8 text-center text-sm text-slate-500">No categories yet.</p>}</div>
+      {section === "categories" && <div className="w-full">
+        <div className="w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-950"><div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-5 py-4 dark:border-neutral-800 dark:bg-neutral-900"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Product categories</h3><p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">Organize products into easy-to-manage groups.</p></div><Badge variant="muted">{categories.length} {categories.length === 1 ? "category" : "categories"}</Badge></div><div className="divide-y divide-slate-100 dark:divide-neutral-800">{categories.map((c) => <div key={c.id} className="group flex w-full items-center justify-between gap-3 px-5 py-4 transition-colors duration-150 hover:bg-slate-50 dark:hover:bg-neutral-800/80"><span className="text-sm font-medium text-slate-800 dark:text-neutral-100">{c.name}</span><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditingCatalog({ id: c.id, kind: "category", name: c.name, symbol: "" }); setCategoryName(c.name); setShowCategoryDialog(true); }}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeCatalog("category", c.id)}>Delete</Button></div></div>)}{!categories.length && <div className="px-6 py-14 text-center"><p className="text-sm font-medium text-slate-800 dark:text-neutral-100">No categories yet</p><p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">Add your first category to organize products.</p></div>}</div>
       </div>}
 
       {section === "units" && <div className="max-w-3xl">
-        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">{units.map((u) => <div key={u.id} className="flex items-center justify-between gap-3 px-4 py-3"><div><span className="text-sm font-medium text-slate-800">{u.name}</span>{u.symbol && <span className="ml-2 text-xs text-slate-400">{u.symbol}</span>}</div><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditingCatalog({ id: u.id, kind: "unit", name: u.name, symbol: u.symbol ?? "" }); setUnitName(u.name); setUnitSymbol(u.symbol ?? ""); setShowUnitDialog(true); }}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeCatalog("unit", u.id)}>Delete</Button></div></div>)}{!units.length && <p className="p-8 text-center text-sm text-slate-500">No units yet.</p>}</div>
+        <div className="w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-950"><div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-5 py-4 dark:border-neutral-800 dark:bg-neutral-900"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Measurement units</h3><p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">Define how product quantities are measured.</p></div><Badge variant="muted">{units.length} {units.length === 1 ? "unit" : "units"}</Badge></div><div className="divide-y divide-slate-100 dark:divide-neutral-800">{units.map((u) => <div key={u.id} className="group flex w-full items-center justify-between gap-3 px-5 py-4 transition-colors duration-150 hover:bg-slate-50 dark:hover:bg-neutral-800/80"><div><span className="text-sm font-medium text-slate-800 dark:text-neutral-100">{u.name}</span>{u.symbol && <span className="ml-2 rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-neutral-800 dark:text-neutral-300">{u.symbol}</span>}</div><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditingCatalog({ id: u.id, kind: "unit", name: u.name, symbol: u.symbol ?? "" }); setUnitName(u.name); setUnitSymbol(u.symbol ?? ""); setShowUnitDialog(true); }}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeCatalog("unit", u.id)}>Delete</Button></div></div>)}{!units.length && <div className="px-6 py-14 text-center"><p className="text-sm font-medium text-slate-800 dark:text-neutral-100">No units yet</p><p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">Add a measurement unit to define product quantities.</p></div>}</div>
       </div>}
       <Dialog open={showCategoryDialog} onOpenChange={setShowCategoryDialog} title={editingCatalog?.kind === "category" ? "Edit category" : "Add category"} description="A category name is required. Use a clear name to organize related products.">
         <form onSubmit={submitCategory} className="space-y-4">
@@ -244,6 +255,21 @@ export default function CatalogManagement() {
           </div>
         </form>
       </Dialog>
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => { if (!open && !deleting) setPendingDelete(null); }}
+        title={pendingDelete?.kind === "product" ? "Delete this product?" : `Delete this ${pendingDelete?.kind ?? "item"}?`}
+        description={
+          pendingDelete?.kind === "product"
+            ? "This product will be permanently removed from your catalogue. This action cannot be undone."
+            : "This item may be referenced by existing products. If it is in use, the server may prevent deletion."
+        }
+        cancelText="Keep it"
+        actionText="Delete"
+        destructive
+        busy={deleting}
+        onAction={() => void confirmDelete()}
+      />
     </section>
   );
 }
