@@ -164,6 +164,8 @@ export default function CatalogManagement() {
           <p className="mt-1 text-sm text-slate-500">Manage your products, categories, and measurement units.</p>
         </div>
         {section === "products" && <Button onClick={startNewProduct}>Add product</Button>}
+        {section === "categories" && <Button onClick={() => { setEditingCatalog(null); setCategoryName(""); setShowCategoryDialog(true); }}>Add category</Button>}
+        {section === "units" && <Button onClick={() => { setEditingCatalog(null); setUnitName(""); setUnitSymbol(""); setShowUnitDialog(true); }}>Add unit</Button>}
       </div>
 
       <div className="mb-5 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 sm:w-fit">
