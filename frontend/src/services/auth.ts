@@ -1,3 +1,5 @@
+// Authentication endpoints use the tenant-aware API. Keep the fallback for
+// environments that still define the shared API URL.
 const AUTH_API_URL =
   import.meta.env.VITE_TENANT_API_URL || import.meta.env.VITE_API_URL;
 
@@ -20,13 +22,17 @@ export type AuthTenant = {
   name: string;
 };
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
   if (!AUTH_API_URL) {
     throw new Error("Set VITE_TENANT_API_URL to your TypeScript API URL.");
   }
 
   const response = await fetch(`${AUTH_API_URL}/auth${path}`, {
     ...options,
+    // The API stores the session in an HTTP-only cookie rather than browser JS.
     credentials: "include",
     headers: {
       ...(options.body ? { "Content-Type": "application/json" } : {}),

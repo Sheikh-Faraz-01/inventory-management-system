@@ -7,15 +7,20 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireTrustedOrigin } from "../middleware/auth.js";
 import { readImportRows } from "../lib/import-parser.js";
+
 const router = Router();
 const uploadDirectory = join(tmpdir(), "inventory-import-uploads");
 await mkdir(uploadDirectory, { recursive: true });
+
 const upload = multer({
+    
     storage: multer.diskStorage({
         destination: (_req, _file, callback) => callback(null, uploadDirectory),
         filename: (_req, file, callback) => callback(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${extname(file.originalname).toLowerCase()}`),
     }),
+
     limits: { fileSize: 50 * 1024 * 1024, files: 1 },
+
     fileFilter: (_req, file, callback) => {
         const extension = extname(file.originalname).toLowerCase();
         if (extension !== ".csv" && extension !== ".xlsx") {
@@ -25,7 +30,9 @@ const upload = multer({
         callback(null, true);
     },
 });
+
 router.use(requireTrustedOrigin, requireAuth);
+
 router.post("/", upload.single("file"), async (req, res, next) => {
     const file = req.file;
     if (!file) {
@@ -35,9 +42,11 @@ router.post("/", upload.single("file"), async (req, res, next) => {
         });
         return;
     }
+
     const tenantId = res.locals.auth.tenantId;
     const extension = extname(file.originalname).toLowerCase();
     let importId;
+
     try {
         const session = await prisma.importSession.create({
             data: {
@@ -46,10 +55,12 @@ router.post("/", upload.single("file"), async (req, res, next) => {
                 status: "PROCESSING",
             },
         });
+
         importId = session.id;
         const batch = [];
         const batchSize = 500;
         let totalRows = 0;
+
         for await (const row of readImportRows(file.path, extension)) {
             batch.push({
                 tenantId,
@@ -61,15 +72,19 @@ router.post("/", upload.single("file"), async (req, res, next) => {
                 status: "PENDING",
                 data: row.data,
             });
+
             totalRows += 1;
+
             if (batch.length >= batchSize) {
                 await prisma.importRow.createMany({ data: batch });
                 batch.length = 0;
             }
         }
+
         if (batch.length) {
             await prisma.importRow.createMany({ data: batch });
         }
+
         const completed = await prisma.importSession.update({
             where: { id: session.id },
             data: {
@@ -87,6 +102,7 @@ router.post("/", upload.single("file"), async (req, res, next) => {
                 createdAt: true,
             },
         });
+
         res.status(201).json({
             success: true,
             message: "File uploaded and rows staged successfully. Validation is the next step.",
@@ -123,7 +139,9 @@ router.post("/", upload.single("file"), async (req, res, next) => {
         await unlink(file.path).catch(() => undefined);
     }
 });
+
 const headerKey = (value) => value.trim().toLowerCase().replace(/[\s_-]+/g, "").replace(/[^a-z0-9]/g, "");
+
 function readValue(data, aliases) {
     const keys = new Set(aliases);
     for (const [key, value] of Object.entries(data)) {
@@ -132,16 +150,21 @@ function readValue(data, aliases) {
     }
     return "";
 }
+
 function addError(errors, field, message) {
     errors[field] ??= [];
     errors[field].push(message);
 }
+
 function normalizeLookup(value) {
     return value.trim().toLocaleLowerCase();
 }
+
 function validMoney(value) {
     return /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(value);
 }
+
+
 router.patch("/:id/rows/:rowId", async (req, res, next) => {
     const tenantId = res.locals.auth.tenantId;
     const importId = req.params.id;
@@ -262,16 +285,17 @@ router.post("/:id/validate", async (req, res, next) => {
             where: { id: session.id },
             data: { status: "PROCESSING" },
         });
+
         const [categories, units, duplicateSkus] = await Promise.all([
             prisma.category.findMany({ where: { tenantId }, select: { id: true, name: true } }),
             prisma.unit.findMany({ where: { tenantId }, select: { id: true, name: true } }),
             prisma.$queryRaw `
-        SELECT LOWER(BTRIM("sku")) AS value, COUNT(*)::bigint AS count
-        FROM "ImportRow"
-        WHERE "tenantId" = ${tenantId} AND "importId" = ${importId}
-          AND "sku" IS NOT NULL AND BTRIM("sku") <> ''
-        GROUP BY LOWER(BTRIM("sku")) HAVING COUNT(*) > 1
-      `,
+                SELECT LOWER(BTRIM("sku")) AS value, COUNT(*)::bigint AS count
+                FROM "ImportRow"
+                WHERE "tenantId" = ${tenantId} AND "importId" = ${importId}
+                AND "sku" IS NOT NULL AND BTRIM("sku") <> ''
+                GROUP BY LOWER(BTRIM("sku")) HAVING COUNT(*) > 1
+            `,
         ]);
         const categoryMap = new Map(categories.map((item) => [normalizeLookup(item.name), item.id]));
         const unitMap = new Map(units.map((item) => [normalizeLookup(item.name), item.id]));
@@ -289,18 +313,21 @@ router.post("/:id/validate", async (req, res, next) => {
             });
             if (!rows.length)
                 break;
+            
             lastRowNumber = rows[rows.length - 1].rowNumber;
+            
             const candidateSkus = [...new Set(rows
                     .map((row) => row.sku?.trim().toLowerCase())
                     .filter((value) => Boolean(value)))];
             const existingSkus = candidateSkus.length
                 ? await prisma.$queryRaw `
-            SELECT LOWER(BTRIM("sku")) AS sku
-            FROM "Product"
-            WHERE "tenantId" = ${tenantId}
-              AND LOWER(BTRIM("sku")) IN (${Prisma.join(candidateSkus)})
-          `
+                        SELECT LOWER(BTRIM("sku")) AS sku
+                        FROM "Product"
+                        WHERE "tenantId" = ${tenantId}
+                        AND LOWER(BTRIM("sku")) IN (${Prisma.join(candidateSkus)})
+                    `
                 : [];
+
             const existingSkuSet = new Set(existingSkus.map((item) => item.sku));
             const updates = rows.map((row) => {
                 const data = row.data;
@@ -338,11 +365,15 @@ router.post("/:id/validate", async (req, res, next) => {
                 else if (!/^\d+$/.test(quantity) || !Number.isSafeInteger(Number(quantity)) || Number(quantity) > 2147483647) {
                     addError(errors, "quantity", "Quantity must be a non-negative whole number.");
                 }
+                
                 const normalizedSku = sku.trim().toLowerCase();
                 const duplicateSku = Boolean(sku) && (duplicateSkuSet.has(normalizedSku) || existingSkuSet.has(normalizedSku));
+
                 if (duplicateSku)
                     addError(errors, "sku", "This SKU is duplicated in the file or already exists in your products.");
+                
                 const isDuplicate = duplicateSku;
+                
                 const status = isDuplicate ? "DUPLICATE" : Object.keys(errors).length ? "INVALID" : "VALID";
                 if (status === "DUPLICATE")
                     duplicateRows += 1;
@@ -355,13 +386,16 @@ router.post("/:id/validate", async (req, res, next) => {
                     data: { status, fieldErrors: Object.keys(errors).length ? errors : Prisma.JsonNull },
                 });
             });
+
             await prisma.$transaction(updates);
         }
+
         const updated = await prisma.importSession.update({
             where: { id: session.id },
             data: { status: "READY_FOR_REVIEW", validRows, invalidRows, duplicateRows, failedRows: 0 },
             select: { id: true, fileName: true, status: true, totalRows: true, validRows: true, invalidRows: true, duplicateRows: true, importedRows: true, failedRows: true },
         });
+        
         res.json({ success: true, message: "Import rows validated.", import: updated });
     }
     catch (error) {
@@ -372,6 +406,8 @@ router.post("/:id/validate", async (req, res, next) => {
         next(error);
     }
 });
+
+
 router.post("/:id/commit", async (req, res, next) => {
     const tenantId = res.locals.auth.tenantId;
     const importId = req.params.id;
@@ -428,6 +464,7 @@ router.post("/:id/commit", async (req, res, next) => {
             prisma.category.findMany({ where: { tenantId }, select: { id: true, name: true } }),
             prisma.unit.findMany({ where: { tenantId }, select: { id: true, name: true } }),
         ]);
+
         const categoryMap = new Map(categories.map((item) => [normalizeLookup(item.name), item.id]));
         const unitMap = new Map(units.map((item) => [normalizeLookup(item.name), item.id]));
 
@@ -586,6 +623,8 @@ router.post("/:id/commit", async (req, res, next) => {
     }
 });
 
+
+// This is used by the frontend to display a paginated list of rows for review and correction.
 router.get("/:id/rows", async (req, res, next) => {
     try {
         const tenantId = res.locals.auth.tenantId;
@@ -594,15 +633,18 @@ router.get("/:id/rows", async (req, res, next) => {
             where: { id: importId, tenantId },
             select: { id: true },
         });
+        
         if (!session) {
             res.status(404).json({ success: false, message: "Import session not found." });
             return;
         }
+
         const page = Math.max(1, Number.parseInt(String(req.query.page ?? "1"), 10) || 1);
         const pageSize = Math.min(100, Math.max(1, Number.parseInt(String(req.query.pageSize ?? "25"), 10) || 25));
         const status = typeof req.query.status === "string" ? req.query.status.toUpperCase() : "ALL";
         const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
         const allowedStatuses = ["PENDING", "VALID", "INVALID", "DUPLICATE", "IMPORTED", "FAILED"];
+        
         if (status !== "ALL" && !allowedStatuses.includes(status)) {
             res.status(400).json({ success: false, message: "Unsupported row status filter." });
             return;
@@ -618,6 +660,7 @@ router.get("/:id/rows", async (req, res, next) => {
                 ],
             } : {}),
         };
+        
         const [rows, total] = await prisma.$transaction([
             prisma.importRow.findMany({
                 where,
@@ -628,6 +671,7 @@ router.get("/:id/rows", async (req, res, next) => {
             }),
             prisma.importRow.count({ where }),
         ]);
+        
         res.json({
             success: true,
             rows,
@@ -638,4 +682,5 @@ router.get("/:id/rows", async (req, res, next) => {
         next(error);
     }
 });
+
 export default router;

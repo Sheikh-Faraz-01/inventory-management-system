@@ -7,52 +7,31 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum ImportStatus {
-  UPLOADED
-  PROCESSING
-  READY_FOR_REVIEW
-  COMMITTING
-  PARTIALLY_COMMITTED
-  COMMITTED
-  FAILED
-}
-
-enum ImportRowStatus {
-  PENDING
-  VALID
-  INVALID
-  DUPLICATE
-  IMPORTED
-  FAILED
-}
-
 model Tenant {
-  id        String   @id @default(cuid())
-  name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  users        User[]
+  id           String          @id @default(cuid())
+  name         String
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
   authSessions AuthSession[]
   categories   Category[]
-  units        Unit[]
-  products     Product[]
-  imports      ImportSession[]
   importRows   ImportRow[]
+  imports      ImportSession[]
+  products     Product[]
+  units        Unit[]
+  users        User[]
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           String        @id @default(cuid())
   tenantId     String
   name         String
-  email        String   @unique
+  email        String        @unique
   passwordHash String
-  role         String   @default("OWNER")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  sessions AuthSession[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  role         String        @default("OWNER")
+  sessions     AuthSession[]
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, id])
   @@index([tenantId])
@@ -65,22 +44,20 @@ model AuthSession {
   tokenHash String   @unique
   expiresAt DateTime
   createdAt DateTime @default(now())
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, userId, expiresAt])
 }
 
 model Category {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   tenantId  String
   name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  products Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  products  Product[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, name])
@@ -88,21 +65,21 @@ model Category {
 }
 
 model Unit {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   tenantId  String
   name      String
   symbol    String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  products Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  products  Product[]
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, id])
   @@unique([tenantId, name])
   @@index([tenantId])
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model Product {
   id           String   @id @default(cuid())
   tenantId     String
@@ -110,7 +87,6 @@ model Product {
   barcode      String?
   name         String
   description  String?
-  brand        String?
   categoryId   String
   unitId       String
   costPrice    Decimal  @db.Decimal(12, 2)
@@ -118,13 +94,11 @@ model Product {
   quantity     Int
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  brand        String?
+  category     Category @relation(fields: [tenantId, categoryId], references: [tenantId, id])
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit         Unit     @relation(fields: [tenantId, unitId], references: [tenantId, id])
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  category Category @relation(fields: [tenantId, categoryId], references: [tenantId, id])
-  unit     Unit     @relation(fields: [tenantId, unitId], references: [tenantId, id])
-
-  // Tenant-scoped, case-insensitive SKU uniqueness is enforced by the SQL expression index
-  // Product_tenantId_sku_ci_key in the migration history.
   @@index([tenantId, name])
 }
 
@@ -141,9 +115,8 @@ model ImportSession {
   failedRows    Int          @default(0)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
-
-  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  rows   ImportRow[]
+  rows          ImportRow[]
+  tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, id])
   @@index([tenantId, status, createdAt])
@@ -163,12 +136,36 @@ model ImportRow {
   importedAt  DateTime?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
-
-  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  import ImportSession @relation(fields: [tenantId, importId], references: [tenantId, id], onDelete: Cascade)
+  tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  import      ImportSession   @relation(fields: [tenantId, importId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([importId, rowNumber])
   @@index([tenantId, importId, status, rowNumber])
   @@index([tenantId, importId, sku])
   @@index([tenantId, importId, barcode])
+}
+
+model playing_with_neon {
+  id    Int    @id @default(autoincrement())
+  name  String
+  value Float? @db.Real
+}
+
+enum ImportStatus {
+  UPLOADED
+  PROCESSING
+  READY_FOR_REVIEW
+  COMMITTING
+  PARTIALLY_COMMITTED
+  COMMITTED
+  FAILED
+}
+
+enum ImportRowStatus {
+  VALID
+  INVALID
+  DUPLICATE
+  IMPORTED
+  FAILED
+  PENDING
 }
