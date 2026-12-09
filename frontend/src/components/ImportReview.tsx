@@ -748,7 +748,7 @@ export default function ImportReview() {
         </p>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
         <div className="inventory-grid">
           <AgGridReact<GridRow>
             theme={gridTheme}
@@ -764,7 +764,7 @@ export default function ImportReview() {
             loading={loading}
           />
         </div>
-        <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-3 border-t border-slate-100 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-950 sm:flex-row sm:items-center">
           <p className="text-xs text-slate-500">Showing {rows.length} of {total.toLocaleString()} rows · Page {page} of {totalPages}</p>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Previous</Button>
