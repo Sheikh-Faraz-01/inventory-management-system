@@ -9,9 +9,11 @@ import { ThemeProvider } from "./context/ThemeContext";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ToastProvider>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </ThemeProvider>
     </ToastProvider>
   </StrictMode>,
 );

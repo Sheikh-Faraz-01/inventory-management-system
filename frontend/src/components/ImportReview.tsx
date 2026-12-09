@@ -623,16 +623,50 @@ export default function ImportReview() {
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 p-4"><p className="text-xs text-slate-500">Total rows</p><strong className="mt-1 block text-2xl text-slate-950 dark:text-white">{session.totalRows}</strong></div>
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-neutral-700 dark:bg-neutral-900"><p className="text-xs text-emerald-700 dark:text-neutral-300">Valid</p><strong className="mt-1 block text-2xl text-emerald-700 dark:text-white">{session.validRows}</strong></div>
-        <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 dark:border-neutral-700 dark:bg-neutral-900"><p className="text-xs text-red-700 dark:text-neutral-300">Invalid</p><strong className="mt-1 block text-2xl text-red-700 dark:text-white">{session.invalidRows}</strong></div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-neutral-700 dark:bg-neutral-900"><p className="text-xs text-amber-700 dark:text-neutral-300">Duplicates</p><strong className="mt-1 block text-2xl text-amber-700 dark:text-white">{session.duplicateRows}</strong></div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Total rows</p>
+          <strong className="mt-1 block text-2xl text-slate-950 dark:text-white">
+            {session.totalRows}
+          </strong>
+        </div>
+
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <p className="text-xs text-emerald-700 dark:text-emerald-400">Valid</p>
+          <strong className="mt-1 block text-2xl text-emerald-700 dark:text-emerald-400">
+            {session.validRows}
+          </strong>
+        </div>
+
+        <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 dark:border-red-900/60 dark:bg-red-950/30">
+          <p className="text-xs text-red-700 dark:text-red-400">Invalid</p>
+          <strong className="mt-1 block text-2xl text-red-700 dark:text-red-400">
+            {session.invalidRows}
+          </strong>
+        </div>
+
+        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-900/60 dark:bg-amber-950/30">
+          <p className="text-xs text-amber-700 dark:text-amber-400">Duplicates</p>
+          <strong className="mt-1 block text-2xl text-amber-700 dark:text-amber-400">
+            {session.duplicateRows}
+          </strong>
+        </div>
       </div>
 
       {(session.importedRows !== undefined || session.failedRows !== undefined) && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"><p className="text-xs text-emerald-700">Imported</p><strong className="mt-1 block text-2xl text-emerald-700">{session.importedRows ?? 0}</strong></div>
-          <div className="rounded-xl border border-red-200 bg-red-50/50 p-4"><p className="text-xs text-red-700">Commit failures</p><strong className="mt-1 block text-2xl text-red-700">{session.failedRows ?? 0}</strong></div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+            <p className="text-xs text-emerald-700 dark:text-emerald-400">Imported</p>
+            <strong className="mt-1 block text-2xl text-emerald-700 dark:text-emerald-400">
+              {session.importedRows ?? 0}
+            </strong>
+          </div>
+
+          <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 dark:border-red-900/60 dark:bg-red-950/30">
+            <p className="text-xs text-red-700 dark:text-red-400">Commit failures</p>
+            <strong className="mt-1 block text-2xl text-red-700 dark:text-red-400">
+              {session.failedRows ?? 0}
+            </strong>
+          </div>
         </div>
       )}
 
@@ -649,16 +683,49 @@ export default function ImportReview() {
 
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
-      <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-sm text-slate-600">
-          <strong className="font-semibold text-slate-900">Edit directly in the grid.</strong>
-          {" "}Click a cell to edit it. Category and Unit use your business catalogue options.
-          {dirtyCount > 0 && <span className="ml-2 font-medium text-slate-700 dark:text-neutral-200">{dirtyCount} row(s) with unsaved edits</span>}
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-neutral-700 dark:bg-neutral-900/70 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 text-sm text-slate-600 dark:text-slate-300">
+          <p>
+            <strong className="font-semibold text-slate-900 dark:text-white">
+              Edit directly in the grid.
+            </strong>
+            {" "}Click a cell to edit it. Category and Unit use your business catalogue options.
+          </p>
+
+          {dirtyCount > 0 && (
+            <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+              {dirtyCount} row(s) with unsaved edits
+            </div>
+          )}
         </div>
-        <div className="flex shrink-0 gap-2">
-          <Button size="sm" variant="outline" disabled={!dirtyCount || savingRows} onClick={() => setShowDiscardEditsConfirmation(true)}>Discard edits</Button>
-          <Button size="sm" disabled={!dirtyCount || savingRows || !canEdit} onClick={() => void saveChanges()}>{savingRows ? "Saving…" : `Save changes (${dirtyCount})`}</Button>
-          <Button size="sm" variant="outline" disabled={loadingLookups} onClick={() => void loadLookups()}>{loadingLookups ? "Refreshing…" : "Refresh options"}</Button>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!dirtyCount || savingRows}
+            onClick={() => setShowDiscardEditsConfirmation(true)}
+          >
+            Discard edits
+          </Button>
+
+          <Button
+            size="sm"
+            disabled={!dirtyCount || savingRows || !canEdit}
+            onClick={() => void saveChanges()}
+          >
+            {savingRows ? "Saving…" : `Save changes (${dirtyCount})`}
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={loadingLookups}
+            onClick={() => void loadLookups()}
+          >
+            {loadingLookups ? "Refreshing…" : "Refresh options"}
+          </Button>
         </div>
       </div>
 

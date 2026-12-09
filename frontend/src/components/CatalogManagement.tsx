@@ -198,7 +198,7 @@ export default function CatalogManagement() {
         </Dialog>
 
         {loading ? <div className="py-16 text-center text-sm text-slate-500">Loading catalogue...</div> : <div className="overflow-hidden rounded-xl border border-slate-200">
-          <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm">
+          <div className="overflow-x-auto"><table className="w-full min-w-212.5 text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["SKU","Product","Category","Unit","Cost","Selling","Qty","Actions"].map((h) => <th key={h} className="border-b border-slate-200 px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100 bg-white">
               {products.map((p) => <tr key={p.id} className="hover:bg-slate-50/70">

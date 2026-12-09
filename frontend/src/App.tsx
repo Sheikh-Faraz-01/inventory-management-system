@@ -3,7 +3,6 @@ import ImportReview from "./components/ImportReview";
 import CatalogManagement from "./components/CatalogManagement";
 import AuthScreen from "./components/AuthScreen";
 import { Card } from "./components/ui/card";
-import { Button } from "./components/ui/button";
 import { useToast } from "./components/ui/toaster";
 import { useAuth } from "./context/AuthContext";
 import { useTheme } from "./context/ThemeContext";
@@ -12,7 +11,7 @@ function App() {
   const [activeTab, setActiveTab] = useState<"import" | "catalog">("import");
   const [userPopoverOpen, setUserPopoverOpen] = useState(false);
   const userPopoverRef = useRef<HTMLDivElement>(null);
-  const { user, tenant, isLoading, logout } = useAuth();
+  const { user, isLoading, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { toast } = useToast();
 
@@ -65,10 +64,8 @@ function App() {
       <div className="mx-auto w-full max-w-360 px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
         <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-            <div className="flex size-11 items-center justify-center rounded-2xl bg-slate-900 text-sm font-bold tracking-wide text-white shadow-sm dark:bg-slate-100 dark:text-slate-900">IM</div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Inventory workspace</p>
-              <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-slate-950 dark:text-white">{tenant?.name || "Your workspace"}</h1>
             </div>
           </div>
 
@@ -104,7 +101,6 @@ function App() {
                         <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">{user.email}</p>
                       </div>
                     </div>
-                    <p className="mt-3 rounded-lg bg-neutral-100 px-3 py-2 text-xs text-neutral-600 dark:bg-neutral-900 dark:text-neutral-300"><span className="font-medium">Workspace:</span> {tenant?.name || "Your workspace"}</p>
                   </div>
                   <div className="p-2">
                     <button type="button" onClick={toggleTheme} className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition hover:bg-neutral-100 dark:hover:bg-neutral-900">
@@ -138,10 +134,6 @@ function App() {
             {activeTab === "catalog" ? <CatalogManagement /> : <ImportReview />}
           </div>
         </Card>
-        <footer className="mt-5 flex flex-col justify-between gap-1 text-xs text-slate-400 sm:flex-row">
-          <span>{tenant?.name || "Inventory workspace"}</span>
-          <span>Inventory management · {new Date().getFullYear()}</span>
-        </footer>
       </div>
     </main>
   );
