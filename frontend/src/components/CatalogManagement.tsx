@@ -8,6 +8,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
 import { useToast } from "./ui/toaster";
+import { Dialog } from "./ui/dialog";
 
 type Section = "products" | "categories" | "units";
 const emptyProduct: ProductInput = {
@@ -27,6 +28,8 @@ export default function CatalogManagement() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showProductForm, setShowProductForm] = useState(false);
+  const [showCategoryDialog, setShowCategoryDialog] = useState(false);
+  const [showUnitDialog, setShowUnitDialog] = useState(false);
   const [editingProduct, setEditingProduct] = useState<string | null>(null);
   const [productForm, setProductForm] = useState<ProductInput>(emptyProduct);
   const [categoryName, setCategoryName] = useState("");
@@ -111,7 +114,7 @@ export default function CatalogManagement() {
     try {
       if (editingCatalog?.kind === "category") await updateCategory(editingCatalog.id, categoryName);
       else await createCategory(categoryName);
-      setCategoryName(""); setEditingCatalog(null); await loadLookups();
+      setCategoryName(""); setEditingCatalog(null); setShowCategoryDialog(false); await loadLookups();
       toast({ title: "Category saved", variant: "success" });
     } catch (error) { notifyError(error); }
     finally { setSaving(false); }
@@ -123,7 +126,7 @@ export default function CatalogManagement() {
     try {
       if (editingCatalog?.kind === "unit") await updateUnit(editingCatalog.id, unitName, unitSymbol);
       else await createUnit(unitName, unitSymbol);
-      setUnitName(""); setUnitSymbol(""); setEditingCatalog(null); await loadLookups();
+      setUnitName(""); setUnitSymbol(""); setEditingCatalog(null); setShowUnitDialog(false); await loadLookups();
       toast({ title: "Unit saved", variant: "success" });
     } catch (error) { notifyError(error); }
     finally { setSaving(false); }
@@ -173,22 +176,25 @@ export default function CatalogManagement() {
           <Badge variant="muted">{total.toLocaleString()} products</Badge>
         </div>
 
-        {showProductForm && <form onSubmit={submitProduct} className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
-          <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold text-slate-900">{editingProduct ? "Edit product" : "Add a product"}</h3><button type="button" className="text-sm text-slate-500 hover:text-slate-900" onClick={() => setShowProductForm(false)}>Close</button></div>
+        <Dialog open={showProductForm} onOpenChange={setShowProductForm} title={editingProduct ? "Edit product" : "Add a product"} description="Complete the required fields to add this product. Optional details can be added later.">
+          <form onSubmit={submitProduct}>
+                      <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold text-slate-900">{editingProduct ? "Edit product" : "Add a product"}</h3><button type="button" className="text-sm text-slate-500 hover:text-slate-900" onClick={() => setShowProductForm(false)}>Close</button></div>
           {categories.length === 0 || units.length === 0 ? <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Add at least one category and one unit before creating products.</p> : null}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="text-xs font-medium text-slate-600">SKU<Input className="mt-1" value={productForm.sku} onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })} required /></label>
-            <label className="text-xs font-medium text-slate-600">Product name<Input className="mt-1" value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} required /></label>
+            <label className="text-xs font-medium text-slate-600">SKU <span className="text-red-600">*</span><Input className="mt-1" value={productForm.sku} onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })} required /></label>
+            <label className="text-xs font-medium text-slate-600">Product name <span className="text-red-600">*</span><Input className="mt-1" value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} required /></label>
             <label className="text-xs font-medium text-slate-600">Barcode (optional)<Input className="mt-1" value={productForm.barcode ?? ""} onChange={(e) => setProductForm({ ...productForm, barcode: e.target.value })} /></label>
-            <label className="text-xs font-medium text-slate-600">Category<select className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" value={productForm.categoryId} onChange={(e) => setProductForm({ ...productForm, categoryId: e.target.value })} required><option value="">Select category</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-            <label className="text-xs font-medium text-slate-600">Unit<select className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" value={productForm.unitId} onChange={(e) => setProductForm({ ...productForm, unitId: e.target.value })} required><option value="">Select unit</option>{units.map((u) => <option key={u.id} value={u.id}>{u.name}{u.symbol ? ` (${u.symbol})` : ""}</option>)}</select></label>
-            <label className="text-xs font-medium text-slate-600">Quantity<Input className="mt-1" type="number" min="0" step="1" value={productForm.quantity} onChange={(e) => setProductForm({ ...productForm, quantity: Number(e.target.value) })} required /></label>
-            <label className="text-xs font-medium text-slate-600">Cost price<Input className="mt-1" type="number" min="0" step="0.01" value={productForm.costPrice} onChange={(e) => setProductForm({ ...productForm, costPrice: e.target.value })} required /></label>
-            <label className="text-xs font-medium text-slate-600">Selling price<Input className="mt-1" type="number" min="0" step="0.01" value={productForm.sellingPrice} onChange={(e) => setProductForm({ ...productForm, sellingPrice: e.target.value })} required /></label>
+            <label className="text-xs font-medium text-slate-600">Category <span className="text-red-600">*</span><select className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" value={productForm.categoryId} onChange={(e) => setProductForm({ ...productForm, categoryId: e.target.value })} required><option value="">Select category</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <label className="text-xs font-medium text-slate-600">Unit <span className="text-red-600">*</span><select className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" value={productForm.unitId} onChange={(e) => setProductForm({ ...productForm, unitId: e.target.value })} required><option value="">Select unit</option>{units.map((u) => <option key={u.id} value={u.id}>{u.name}{u.symbol ? ` (${u.symbol})` : ""}</option>)}</select></label>
+            <label className="text-xs font-medium text-slate-600">Quantity <span className="text-red-600">*</span><Input className="mt-1" type="number" min="0" step="1" value={productForm.quantity} onChange={(e) => setProductForm({ ...productForm, quantity: Number(e.target.value) })} required /></label>
+            <label className="text-xs font-medium text-slate-600">Cost price <span className="text-red-600">*</span><Input className="mt-1" type="number" min="0" step="0.01" value={productForm.costPrice} onChange={(e) => setProductForm({ ...productForm, costPrice: e.target.value })} required /></label>
+            <label className="text-xs font-medium text-slate-600">Selling price <span className="text-red-600">*</span><Input className="mt-1" type="number" min="0" step="0.01" value={productForm.sellingPrice} onChange={(e) => setProductForm({ ...productForm, sellingPrice: e.target.value })} required /></label>
             <label className="text-xs font-medium text-slate-600 sm:col-span-2 lg:col-span-1">Description (optional)<Input className="mt-1" value={productForm.description ?? ""} onChange={(e) => setProductForm({ ...productForm, description: e.target.value })} /></label>
           </div>
           <div className="mt-4 flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setShowProductForm(false)}>Cancel</Button><Button type="submit" disabled={saving || !categories.length || !units.length}>{saving ? "Saving..." : editingProduct ? "Save changes" : "Create product"}</Button></div>
-        </form>}
+
+          </form>
+        </Dialog>
 
         {loading ? <div className="py-16 text-center text-sm text-slate-500">Loading catalogue...</div> : <div className="overflow-hidden rounded-xl border border-slate-200">
           <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm">
@@ -204,15 +210,39 @@ export default function CatalogManagement() {
         </div>}
       </>}
 
-      {section === "categories" && <div className="grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-        <form onSubmit={submitCategory} className="rounded-xl border border-slate-200 p-4"><h3 className="mb-3 font-semibold text-slate-900">{editingCatalog?.kind === "category" ? "Edit category" : "Add category"}</h3><label className="text-xs font-medium text-slate-600">Category name<Input className="mt-1" value={categoryName} onChange={(e) => setCategoryName(e.target.value)} required /></label><div className="mt-3 flex gap-2"><Button type="submit" disabled={saving}>{saving ? "Saving..." : editingCatalog?.kind === "category" ? "Save changes" : "Add category"}</Button>{editingCatalog?.kind === "category" && <Button type="button" variant="outline" onClick={() => { setEditingCatalog(null); setCategoryName(""); }}>Cancel</Button>}</div></form>
-        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">{categories.map((c) => <div key={c.id} className="flex items-center justify-between gap-3 px-4 py-3"><span className="text-sm font-medium text-slate-800">{c.name}</span><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditingCatalog({ id: c.id, kind: "category", name: c.name, symbol: "" }); setCategoryName(c.name); }}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeCatalog("category", c.id)}>Delete</Button></div></div>)}{!categories.length && <p className="p-8 text-center text-sm text-slate-500">No categories yet.</p>}</div>
+      {section === "categories" && <div className="max-w-3xl">
+        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">{categories.map((c) => <div key={c.id} className="flex items-center justify-between gap-3 px-4 py-3"><span className="text-sm font-medium text-slate-800">{c.name}</span><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditingCatalog({ id: c.id, kind: "category", name: c.name, symbol: "" }); setCategoryName(c.name); setShowCategoryDialog(true); }}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeCatalog("category", c.id)}>Delete</Button></div></div>)}{!categories.length && <p className="p-8 text-center text-sm text-slate-500">No categories yet.</p>}</div>
       </div>}
 
-      {section === "units" && <div className="grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-        <form onSubmit={submitUnit} className="rounded-xl border border-slate-200 p-4"><h3 className="mb-3 font-semibold text-slate-900">{editingCatalog?.kind === "unit" ? "Edit unit" : "Add unit"}</h3><label className="mb-3 block text-xs font-medium text-slate-600">Unit name<Input className="mt-1" value={unitName} onChange={(e) => setUnitName(e.target.value)} required /></label><label className="block text-xs font-medium text-slate-600">Symbol (optional)<Input className="mt-1" value={unitSymbol} onChange={(e) => setUnitSymbol(e.target.value)} placeholder="e.g. kg, pcs, L" /></label><div className="mt-3 flex gap-2"><Button type="submit" disabled={saving}>{saving ? "Saving..." : editingCatalog?.kind === "unit" ? "Save changes" : "Add unit"}</Button>{editingCatalog?.kind === "unit" && <Button type="button" variant="outline" onClick={() => { setEditingCatalog(null); setUnitName(""); setUnitSymbol(""); }}>Cancel</Button>}</div></form>
-        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">{units.map((u) => <div key={u.id} className="flex items-center justify-between gap-3 px-4 py-3"><div><span className="text-sm font-medium text-slate-800">{u.name}</span>{u.symbol && <span className="ml-2 text-xs text-slate-400">{u.symbol}</span>}</div><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditingCatalog({ id: u.id, kind: "unit", name: u.name, symbol: u.symbol ?? "" }); setUnitName(u.name); setUnitSymbol(u.symbol ?? ""); }}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeCatalog("unit", u.id)}>Delete</Button></div></div>)}{!units.length && <p className="p-8 text-center text-sm text-slate-500">No units yet.</p>}</div>
+      {section === "units" && <div className="max-w-3xl">
+        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">{units.map((u) => <div key={u.id} className="flex items-center justify-between gap-3 px-4 py-3"><div><span className="text-sm font-medium text-slate-800">{u.name}</span>{u.symbol && <span className="ml-2 text-xs text-slate-400">{u.symbol}</span>}</div><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditingCatalog({ id: u.id, kind: "unit", name: u.name, symbol: u.symbol ?? "" }); setUnitName(u.name); setUnitSymbol(u.symbol ?? ""); setShowUnitDialog(true); }}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeCatalog("unit", u.id)}>Delete</Button></div></div>)}{!units.length && <p className="p-8 text-center text-sm text-slate-500">No units yet.</p>}</div>
       </div>}
+      <Dialog open={showCategoryDialog} onOpenChange={setShowCategoryDialog} title={editingCatalog?.kind === "category" ? "Edit category" : "Add category"} description="A category name is required. Use a clear name to organize related products.">
+        <form onSubmit={submitCategory} className="space-y-4">
+          <label className="block text-sm font-medium text-slate-700">Category name <span className="text-red-600">*</span>
+            <Input className="mt-1.5" value={categoryName} onChange={(e) => setCategoryName(e.target.value)} placeholder="e.g. Electronics" required autoFocus />
+          </label>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <Button type="button" variant="outline" onClick={() => { setShowCategoryDialog(false); setEditingCatalog(null); setCategoryName(""); }}>Cancel</Button>
+            <Button type="submit" disabled={saving || !categoryName.trim()}>{saving ? "Saving..." : editingCatalog?.kind === "category" ? "Save changes" : "Create category"}</Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog open={showUnitDialog} onOpenChange={setShowUnitDialog} title={editingCatalog?.kind === "unit" ? "Edit unit" : "Add unit"} description="Enter the unit name. A symbol is optional.">
+        <form onSubmit={submitUnit} className="space-y-4">
+          <label className="block text-sm font-medium text-slate-700">Unit name <span className="text-red-600">*</span>
+            <Input className="mt-1.5" value={unitName} onChange={(e) => setUnitName(e.target.value)} placeholder="e.g. Kilogram" required autoFocus />
+          </label>
+          <label className="block text-sm font-medium text-slate-700">Symbol <span className="text-xs font-normal text-slate-400">(optional)</span>
+            <Input className="mt-1.5" value={unitSymbol} onChange={(e) => setUnitSymbol(e.target.value)} placeholder="e.g. kg, pcs, L" />
+          </label>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <Button type="button" variant="outline" onClick={() => { setShowUnitDialog(false); setEditingCatalog(null); setUnitName(""); setUnitSymbol(""); }}>Cancel</Button>
+            <Button type="submit" disabled={saving || !unitName.trim()}>{saving ? "Saving..." : editingCatalog?.kind === "unit" ? "Save changes" : "Create unit"}</Button>
+          </div>
+        </form>
+      </Dialog>
     </section>
   );
 }
