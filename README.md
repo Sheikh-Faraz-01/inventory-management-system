@@ -190,7 +190,7 @@ Set the active tenant-aware API variables in `backend/.env`:
 
 ```env
 DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE?schema=public"
-TSPORT=5001
+PORT=5001
 CLIENT_URL=http://localhost:5173
 ```
 
@@ -207,7 +207,7 @@ Start the API:
 npm run dev
 ```
 
-The API normally listens on `http://localhost:5001`.
+The API listens on `http://localhost:5001` when `PORT=5001` is configured (or when the default port is used).
 
 Check that the API process is running:
 
@@ -273,11 +273,10 @@ Category and unit names in an import must match records already created for the 
 | Variable | Required | Purpose |
 |---|---:|---|
 | `DATABASE_URL` | Yes | PostgreSQL connection string used by Prisma. |
-| `TSPORT` | No | Port used by the tenant-aware API. Defaults to `PORT`, then `5001`. |
-| `PORT` | No | Fallback API port if `TSPORT` is not set. |
+| `PORT` | No | Port used by the tenant-aware API. Defaults to `5001` when not set. |
 | `CLIENT_URL` | Yes for browser use | Exact frontend origin allowed by CORS and the trusted-origin check, e.g. `http://localhost:5173`. |
 
-The backend example file also contains `MONGODB_URI` and `SESSION_SECRET` placeholders from the earlier application setup. They are not read by the current tenant-aware Express/Prisma API. The current session implementation generates random tokens and stores only their SHA-256 hashes in PostgreSQL; it does not use `SESSION_SECRET`.
+The current tenant-aware Express/Prisma API uses `PORT` for its listening port. Legacy MongoDB and session-secret settings are not required by this API.
 
 ### Frontend: `frontend/.env`
 
@@ -285,7 +284,7 @@ The backend example file also contains `MONGODB_URI` and `SESSION_SECRET` placeh
 |---|---:|---|
 | `VITE_TENANT_API_URL` | Yes | Base URL for the current authentication, catalog, and import API, including the `/api` suffix. |
 
-The frontend example file also includes `VITE_API_URL` for the earlier API integration. The current catalog and import services use `VITE_TENANT_API_URL`; the authentication service can fall back to `VITE_API_URL` if the tenant-aware variable is absent. For this application setup, configure `VITE_TENANT_API_URL`.
+The frontend uses `VITE_TENANT_API_URL` as its single backend base URL for authentication, catalog, and import requests. No legacy `VITE_API_URL` fallback is used.
 
 Do not commit real `.env` files or expose database credentials. In deployment, set these variables in the hosting providers' environment configuration. `CLIENT_URL` must exactly match the deployed frontend origin (scheme and hostname, with no path or trailing slash), and `VITE_TENANT_API_URL` must point to the deployed backend's `/api` base URL.
 
