@@ -50,7 +50,7 @@ app.use("/api/units", unitRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/imports", importRoutes);
 
-const port = Number(process.env.TSPORT ?? process.env.PORT ?? 5001);
+const port = Number(process.env.PORT ?? 5001);
 const server = app.listen(port, () => {
   console.log(`Tenant-aware API listening on port ${port}`);
 });

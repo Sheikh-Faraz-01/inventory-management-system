@@ -1,7 +1,5 @@
-// Authentication endpoints use the tenant-aware API. Keep the fallback for
-// environments that still define the shared API URL.
-const AUTH_API_URL =
-  import.meta.env.VITE_TENANT_API_URL || import.meta.env.VITE_API_URL;
+// All frontend API requests use the tenant-aware backend URL.
+const AUTH_API_URL = import.meta.env.VITE_TENANT_API_URL;
 
 type AuthResponse = {
   success: boolean;
