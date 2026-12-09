@@ -1,6 +1,4 @@
-import { mkdir, unlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
+import { extname } from "node:path";
 import { Router } from "express";
 import multer from "multer";
 import { Prisma } from "@prisma/client";
@@ -9,15 +7,9 @@ import { requireAuth, requireTrustedOrigin } from "../middleware/auth.js";
 import { readImportRows } from "../lib/import-parser.js";
 
 const router = Router();
-const uploadDirectory = join(tmpdir(), "inventory-import-uploads");
-await mkdir(uploadDirectory, { recursive: true });
 
 const upload = multer({
-    
-    storage: multer.diskStorage({
-        destination: (_req, _file, callback) => callback(null, uploadDirectory),
-        filename: (_req, file, callback) => callback(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${extname(file.originalname).toLowerCase()}`),
-    }),
+    storage: multer.memoryStorage(),
 
     limits: { fileSize: 50 * 1024 * 1024, files: 1 },
 
@@ -61,7 +53,7 @@ router.post("/", upload.single("file"), async (req, res, next) => {
         const batchSize = 500;
         let totalRows = 0;
 
-        for await (const row of readImportRows(file.path, extension)) {
+        for await (const row of readImportRows(file.buffer, extension)) {
             batch.push({
                 tenantId,
                 importId: session.id,
@@ -134,9 +126,6 @@ router.post("/", upload.single("file"), async (req, res, next) => {
         }
 
         next(error);
-    }
-    finally {
-        await unlink(file.path).catch(() => undefined);
     }
 });
 
