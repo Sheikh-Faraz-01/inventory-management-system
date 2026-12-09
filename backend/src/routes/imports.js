@@ -375,12 +375,18 @@ router.post("/:id/validate", async (req, res, next) => {
                 const isDuplicate = duplicateSku;
                 
                 const status = isDuplicate ? "DUPLICATE" : Object.keys(errors).length ? "INVALID" : "VALID";
-                if (status === "DUPLICATE")
+                if (status === "DUPLICATE") {
                     duplicateRows += 1;
-                else if (status === "INVALID")
+                    // Duplicate rows can also have independent validation errors.
+                    // Count those in invalidRows as well, while keeping DUPLICATE
+                    // as the row's primary status for filtering and display.
+                    if (Object.keys(errors).some((field) => field !== "sku"))
+                        invalidRows += 1;
+                } else if (status === "INVALID") {
                     invalidRows += 1;
-                else
+                } else {
                     validRows += 1;
+                }
                 return prisma.importRow.update({
                     where: { id: row.id },
                     data: { status, fieldErrors: Object.keys(errors).length ? errors : Prisma.JsonNull },
