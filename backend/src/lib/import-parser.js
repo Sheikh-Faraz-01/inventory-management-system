@@ -1,4 +1,4 @@
-import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { parse } from "csv-parse";
@@ -102,7 +102,7 @@ function makeParsedRow(rowNumber, source) {
 
 // Yield one normalized row at a time. This keeps large imports from requiring
 // the entire CSV/XLSX workbook to be loaded into memory.
-export async function* readImportRows(filePath, extension) {
+export async function* readImportRows(fileBuffer, extension) {
 
   // This is for a CSV file. It uses the csv-parse library to read the file in a streaming manner, yielding one row at a time. It also checks for the presence of headers and data rows, throwing errors if they are missing or invalid.
   if (extension === ".csv") {
@@ -132,7 +132,7 @@ export async function* readImportRows(filePath, extension) {
       relax_column_count: false,
     });
 
-    const parsing = pipeline(createReadStream(filePath), parser);
+    const parsing = pipeline(Readable.from([fileBuffer]), parser);
 
     try {
       for await (const record of parser) {
@@ -167,7 +167,7 @@ export async function* readImportRows(filePath, extension) {
     throw new Error("Unsupported file type. Upload a .csv or .xlsx file.");
   }
 
-  const workbook = new ExcelJS.stream.xlsx.WorkbookReader(filePath, {
+  const workbook = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from([fileBuffer]), {
     worksheets: "emit",
     sharedStrings: "cache",
     hyperlinks: "ignore",
