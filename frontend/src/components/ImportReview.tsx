@@ -150,17 +150,15 @@ export default function ImportReview() {
       setIsRestoring(false);
       return;
     }
+    const key = storageKey;
     let cancelled = false;
 
     async function restoreSession() {
       setIsRestoring(true);
-      const savedState = window.localStorage.getItem(storageKey);
-      if (!savedState) {
-        setIsRestoring(false);
-        return;
-      }
-
       try {
+        const savedState = window.localStorage.getItem(key);
+        if (!savedState) return;
+
         const saved = JSON.parse(savedState) as {
           sessionId?: string;
           dirtyRows?: Record<string, Record<string, unknown>>;
@@ -171,7 +169,7 @@ export default function ImportReview() {
         };
 
         if (!saved.sessionId) {
-          window.localStorage.removeItem(storageKey);
+          window.localStorage.removeItem(key);
           return;
         }
 
@@ -186,9 +184,13 @@ export default function ImportReview() {
         setSession(result.import);
       } catch (err) {
         if (cancelled) return;
-        window.localStorage.removeItem(storageKey);
         const message = err instanceof Error ? err.message : "The previous import could not be restored.";
-        setError(message);
+        try {
+          window.localStorage.removeItem(key);
+        } catch {
+          // Storage may be unavailable; keep the current screen usable.
+        }
+        setError(`Could not restore the previous browser draft: ${message}`);
         toast({ title: "Could not restore import", description: message, variant: "error" });
       } finally {
         if (!cancelled) setIsRestoring(false);
@@ -202,8 +204,9 @@ export default function ImportReview() {
   // Persist the active session reference, grid drafts, and review position.
   useEffect(() => {
     if (!storageKey || !session || isRestoring) return;
+    const key = storageKey;
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify({
+      window.localStorage.setItem(key, JSON.stringify({
         sessionId: session.id,
         dirtyRows,
         dirtyFields,
@@ -212,7 +215,7 @@ export default function ImportReview() {
         search,
       }));
     } catch {
-      setError("Your browser could not save the local draft. Please save your row changes before leaving this page.");
+      setError("Automatic draft recovery is unavailable in this browser. Select Save changes to store your edits in the database, or Discard edits to remove them. Unsaved edits may be lost if you refresh or close this page.");
     }
   }, [storageKey, session, dirtyRows, dirtyFields, page, status, search, isRestoring]);
 
