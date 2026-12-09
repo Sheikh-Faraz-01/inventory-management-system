@@ -624,6 +624,76 @@ router.post("/:id/commit", async (req, res, next) => {
 });
 
 
+// Restore an existing import session after the user returns to the review screen.
+router.get("/:id", async (req, res, next) => {
+    try {
+        const tenantId = res.locals.auth.tenantId;
+        const session = await prisma.importSession.findFirst({
+            where: { id: req.params.id, tenantId },
+            select: {
+                id: true,
+                fileName: true,
+                status: true,
+                totalRows: true,
+                validRows: true,
+                invalidRows: true,
+                duplicateRows: true,
+                importedRows: true,
+                failedRows: true,
+                createdAt: true,
+            },
+        });
+
+        if (!session) {
+            res.status(404).json({ success: false, message: "Import session not found." });
+            return;
+        }
+
+        res.json({ success: true, import: session });
+    }
+    catch (error) {
+        next(error);
+    }
+});
+
+// Discard an unfinished import. Imported products remain in the product catalogue.
+router.delete("/:id", async (req, res, next) => {
+    try {
+        const tenantId = res.locals.auth.tenantId;
+        const result = await prisma.importSession.deleteMany({
+            where: {
+                id: req.params.id,
+                tenantId,
+                status: { notIn: ["COMMITTING", "COMMITTED"] },
+            },
+        });
+
+        if (result.count === 0) {
+            const existing = await prisma.importSession.findFirst({
+                where: { id: req.params.id, tenantId },
+                select: { id: true, status: true },
+            });
+
+            if (!existing) {
+                res.status(404).json({ success: false, message: "Import session not found." });
+                return;
+            }
+
+            res.status(409).json({
+                success: false,
+                message: "This import cannot be discarded while it is committing or after it has been completed.",
+            });
+            return;
+        }
+
+        // ImportRow records are removed by the session's database cascade.
+        res.json({ success: true, message: "The unfinished import was discarded." });
+    }
+    catch (error) {
+        next(error);
+    }
+});
+
 // This is used by the frontend to display a paginated list of rows for review and correction.
 router.get("/:id/rows", async (req, res, next) => {
     try {
