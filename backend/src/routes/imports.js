@@ -1,6 +1,4 @@
-import { mkdir, unlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
+import { extname } from "node:path";
 import { Router } from "express";
 import multer from "multer";
 import { Prisma } from "@prisma/client";
@@ -9,15 +7,9 @@ import { requireAuth, requireTrustedOrigin } from "../middleware/auth.js";
 import { readImportRows } from "../lib/import-parser.js";
 
 const router = Router();
-const uploadDirectory = join(tmpdir(), "inventory-import-uploads");
-await mkdir(uploadDirectory, { recursive: true });
 
 const upload = multer({
-    
-    storage: multer.diskStorage({
-        destination: (_req, _file, callback) => callback(null, uploadDirectory),
-        filename: (_req, file, callback) => callback(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${extname(file.originalname).toLowerCase()}`),
-    }),
+    storage: multer.memoryStorage(),
 
     limits: { fileSize: 50 * 1024 * 1024, files: 1 },
 
@@ -61,7 +53,7 @@ router.post("/", upload.single("file"), async (req, res, next) => {
         const batchSize = 500;
         let totalRows = 0;
 
-        for await (const row of readImportRows(file.path, extension)) {
+        for await (const row of readImportRows(file.buffer, extension)) {
             batch.push({
                 tenantId,
                 importId: session.id,
@@ -134,9 +126,6 @@ router.post("/", upload.single("file"), async (req, res, next) => {
         }
 
         next(error);
-    }
-    finally {
-        await unlink(file.path).catch(() => undefined);
     }
 });
 
@@ -375,12 +364,18 @@ router.post("/:id/validate", async (req, res, next) => {
                 const isDuplicate = duplicateSku;
                 
                 const status = isDuplicate ? "DUPLICATE" : Object.keys(errors).length ? "INVALID" : "VALID";
-                if (status === "DUPLICATE")
+                if (status === "DUPLICATE") {
                     duplicateRows += 1;
-                else if (status === "INVALID")
+                    // Duplicate rows can also have independent validation errors.
+                    // Count those in invalidRows as well, while keeping DUPLICATE
+                    // as the row's primary status for filtering and display.
+                    if (Object.keys(errors).some((field) => field !== "sku"))
+                        invalidRows += 1;
+                } else if (status === "INVALID") {
                     invalidRows += 1;
-                else
+                } else {
                     validRows += 1;
+                }
                 return prisma.importRow.update({
                     where: { id: row.id },
                     data: { status, fieldErrors: Object.keys(errors).length ? errors : Prisma.JsonNull },
@@ -623,6 +618,76 @@ router.post("/:id/commit", async (req, res, next) => {
     }
 });
 
+
+// Restore an existing import session after the user returns to the review screen.
+router.get("/:id", async (req, res, next) => {
+    try {
+        const tenantId = res.locals.auth.tenantId;
+        const session = await prisma.importSession.findFirst({
+            where: { id: req.params.id, tenantId },
+            select: {
+                id: true,
+                fileName: true,
+                status: true,
+                totalRows: true,
+                validRows: true,
+                invalidRows: true,
+                duplicateRows: true,
+                importedRows: true,
+                failedRows: true,
+                createdAt: true,
+            },
+        });
+
+        if (!session) {
+            res.status(404).json({ success: false, message: "Import session not found." });
+            return;
+        }
+
+        res.json({ success: true, import: session });
+    }
+    catch (error) {
+        next(error);
+    }
+});
+
+// Discard an unfinished import. Imported products remain in the product catalogue.
+router.delete("/:id", async (req, res, next) => {
+    try {
+        const tenantId = res.locals.auth.tenantId;
+        const result = await prisma.importSession.deleteMany({
+            where: {
+                id: req.params.id,
+                tenantId,
+                status: { notIn: ["COMMITTING", "COMMITTED"] },
+            },
+        });
+
+        if (result.count === 0) {
+            const existing = await prisma.importSession.findFirst({
+                where: { id: req.params.id, tenantId },
+                select: { id: true, status: true },
+            });
+
+            if (!existing) {
+                res.status(404).json({ success: false, message: "Import session not found." });
+                return;
+            }
+
+            res.status(409).json({
+                success: false,
+                message: "This import cannot be discarded while it is committing or after it has been completed.",
+            });
+            return;
+        }
+
+        // ImportRow records are removed by the session's database cascade.
+        res.json({ success: true, message: "The unfinished import was discarded." });
+    }
+    catch (error) {
+        next(error);
+    }
+});
 
 // This is used by the frontend to display a paginated list of rows for review and correction.
 router.get("/:id/rows", async (req, res, next) => {
