@@ -122,6 +122,7 @@ export default function ImportReview() {
   const [session, setSession] = useState<ImportSessionView | null>(null);
   const [isRestoring, setIsRestoring] = useState(true);
   const [showDiscardConfirmation, setShowDiscardConfirmation] = useState(false);
+  const [showDiscardEditsConfirmation, setShowDiscardEditsConfirmation] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -144,7 +145,8 @@ export default function ImportReview() {
   const [loadingLookups, setLoadingLookups] = useState(false);
   const { toast } = useToast();
 
-  // Restore the active session and any unsaved grid edits for this tenant.
+  // Restore only the active session reference. Unsaved cell edits intentionally
+  // remain in React state and are lost if the page is refreshed before saving.
   useEffect(() => {
     if (!storageKey) {
       setIsRestoring(false);
@@ -156,31 +158,28 @@ export default function ImportReview() {
     async function restoreSession() {
       setIsRestoring(true);
       try {
-        const savedState = window.localStorage.getItem(key);
-        if (!savedState) return;
+        const savedValue = window.localStorage.getItem(key);
+        if (!savedValue) return;
 
-        const saved = JSON.parse(savedState) as {
-          sessionId?: string;
-          dirtyRows?: Record<string, Record<string, unknown>>;
-          dirtyFields?: Record<string, string[]>;
-          page?: number;
-          status?: string;
-          search?: string;
-        };
+        // Support the previous JSON format once so existing users can recover
+        // their active session after this update. Ignore its old unsaved drafts.
+        let sessionId = savedValue;
+        try {
+          const parsed = JSON.parse(savedValue) as { sessionId?: string };
+          if (parsed && typeof parsed === "object") {
+            sessionId = parsed.sessionId ?? "";
+          }
+        } catch {
+          // The new format stores the session ID as a plain string.
+        }
 
-        if (!saved.sessionId) {
+        if (!sessionId) {
           window.localStorage.removeItem(key);
           return;
         }
 
-        const result = await getImportSession(saved.sessionId);
+        const result = await getImportSession(sessionId);
         if (cancelled) return;
-
-        setDirtyRows(saved.dirtyRows ?? {});
-        setDirtyFields(saved.dirtyFields ?? {});
-        setPage(Math.max(1, saved.page ?? 1));
-        setStatus(saved.status ?? "ALL");
-        setSearch(saved.search ?? "");
         setSession(result.import);
       } catch (err) {
         if (cancelled) return;
@@ -190,7 +189,7 @@ export default function ImportReview() {
         } catch {
           // Storage may be unavailable; keep the current screen usable.
         }
-        setError(`Could not restore the previous browser draft: ${message}`);
+        setError(`Could not restore the previous import session: ${message}`);
         toast({ title: "Could not restore import", description: message, variant: "error" });
       } finally {
         if (!cancelled) setIsRestoring(false);
@@ -201,23 +200,26 @@ export default function ImportReview() {
     return () => { cancelled = true; };
   }, [storageKey, toast]);
 
-  // Persist the active session reference, grid drafts, and review position.
+  // Keep only the active session ID in localStorage; row edits are never persisted here.
   useEffect(() => {
     if (!storageKey || !session || isRestoring) return;
-    const key = storageKey;
     try {
-      window.localStorage.setItem(key, JSON.stringify({
-        sessionId: session.id,
-        dirtyRows,
-        dirtyFields,
-        page,
-        status,
-        search,
-      }));
+      window.localStorage.setItem(storageKey, session.id);
     } catch {
-      setError("Automatic draft recovery is unavailable in this browser. Save changes stores edited rows in the database, but this browser may not remember which import session to reopen after a refresh. Finish the import before leaving this page. Select Discard edits if you do not want to keep your unsaved cell changes.");
+      setError("Session recovery storage is unavailable in this browser. Your saved rows remain in the database, but this browser may not remember which import session to reopen after a refresh.");
     }
-  }, [storageKey, session, dirtyRows, dirtyFields, page, status, search, isRestoring]);
+  }, [storageKey, session?.id, isRestoring]);
+
+  // Warn before a browser refresh or navigation would discard unsaved cell edits.
+  useEffect(() => {
+    if (Object.keys(dirtyRows).length === 0) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [dirtyRows]);
 
   const loadLookups = useCallback(async () => {
     setLoadingLookups(true);
@@ -481,6 +483,13 @@ export default function ImportReview() {
     setDirtyRows({});
     setDirtyFields({});
     setShowDiscardConfirmation(false);
+    setShowDiscardEditsConfirmation(false);
+  }
+
+  function confirmDiscardEdits() {
+    setDirtyRows({});
+    setDirtyFields({});
+    setShowDiscardEditsConfirmation(false);
   }
 
   async function confirmStartAnotherImport() {
@@ -626,11 +635,24 @@ export default function ImportReview() {
           {dirtyCount > 0 && <span className="ml-2 font-medium text-blue-700">{dirtyCount} row(s) with unsaved edits</span>}
         </div>
         <div className="flex shrink-0 gap-2">
-          <Button size="sm" variant="outline" disabled={!dirtyCount || savingRows} onClick={() => { setDirtyRows({}); setDirtyFields({}); }}>Discard edits</Button>
+          <Button size="sm" variant="outline" disabled={!dirtyCount || savingRows} onClick={() => setShowDiscardEditsConfirmation(true)}>Discard edits</Button>
           <Button size="sm" disabled={!dirtyCount || savingRows || !canEdit} onClick={() => void saveChanges()}>{savingRows ? "Saving…" : `Save changes (${dirtyCount})`}</Button>
           <Button size="sm" variant="outline" disabled={loadingLookups} onClick={() => void loadLookups()}>{loadingLookups ? "Refreshing…" : "Refresh options"}</Button>
         </div>
       </div>
+
+      {showDiscardEditsConfirmation && (
+        <div role="alertdialog" aria-labelledby="discard-edits-title" aria-describedby="discard-edits-description" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+          <h3 id="discard-edits-title" className="text-sm font-semibold text-amber-950">Discard unsaved cell edits?</h3>
+          <p id="discard-edits-description" className="mt-1 text-sm text-amber-900">
+            These edits have not been saved to the database. If you discard them, they will be permanently lost. Previously saved row changes will remain.
+          </p>
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={() => setShowDiscardEditsConfirmation(false)}>Keep edits</Button>
+            <Button size="sm" onClick={confirmDiscardEdits}>Discard edits</Button>
+          </div>
+        </div>
+      )}
 
       {(categories.length === 0 || units.length === 0) && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
@@ -666,7 +688,7 @@ export default function ImportReview() {
       </div>
 
       <p className="text-xs text-slate-400">
-        Changes are staged locally until you select Save changes. Saved rows must be revalidated before they can be imported. Imported rows cannot be edited.
+        Unsaved edits remain in this page until saved or discarded. Saved rows must be revalidated before they can be imported. Refreshing with unsaved edits will lose them. Imported rows cannot be edited.
       </p>
     </section>
   );
