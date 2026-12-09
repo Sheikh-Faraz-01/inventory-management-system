@@ -74,6 +74,16 @@ export function uploadImportFile(file: File) {
   }>("/imports", { method: "POST", body });
 }
 
+export function getImportSession(id: string) {
+  return request<{ success: boolean; import: ImportSessionView }>(`/imports/${id}`);
+}
+
+export function deleteImportSession(id: string) {
+  return request<{ success: boolean; message: string }>(`/imports/${id}`, {
+    method: "DELETE",
+  });
+}
+
 export function validateImport(id: string) {
   return request<{
     success: boolean;
