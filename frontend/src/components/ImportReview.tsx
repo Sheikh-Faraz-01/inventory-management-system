@@ -25,6 +25,7 @@ import {
 } from "../services/imports";
 import { getCategories, getUnits, type CatalogCategory, type CatalogUnit } from "../services/catalog";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -118,6 +119,26 @@ function makeGridRow(
 
 export default function ImportReview() {
   const { tenant } = useAuth();
+  const { theme } = useTheme();
+  const gridTheme = useMemo(() => themeQuartz.withParams(theme === "dark" ? {
+    backgroundColor: "#111111",
+    foregroundColor: "#eeeeee",
+    borderColor: "#303030",
+    headerBackgroundColor: "#1b1b1b",
+    oddRowBackgroundColor: "#151515",
+    rowHoverColor: "#202020",
+    accentColor: "#d4d4d4",
+    browserColorScheme: "dark",
+  } : {
+    backgroundColor: "#ffffff",
+    foregroundColor: "#171717",
+    borderColor: "#e5e5e5",
+    headerBackgroundColor: "#fafafa",
+    oddRowBackgroundColor: "#ffffff",
+    rowHoverColor: "#f5f5f5",
+    accentColor: "#171717",
+    browserColorScheme: "light",
+  }), [theme]);
   const storageKey = tenant?.id ? `inventory-import-draft:${tenant.id}` : null;
   const [session, setSession] = useState<ImportSessionView | null>(null);
   const [isRestoring, setIsRestoring] = useState(true);
@@ -602,10 +623,10 @@ export default function ImportReview() {
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 p-4"><p className="text-xs text-slate-500">Total rows</p><strong className="mt-1 block text-2xl">{session.totalRows}</strong></div>
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"><p className="text-xs text-emerald-700">Valid</p><strong className="mt-1 block text-2xl text-emerald-700">{session.validRows}</strong></div>
-        <div className="rounded-xl border border-red-200 bg-red-50/50 p-4"><p className="text-xs text-red-700">Invalid</p><strong className="mt-1 block text-2xl text-red-700">{session.invalidRows}</strong></div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4"><p className="text-xs text-amber-700">Duplicates</p><strong className="mt-1 block text-2xl text-amber-700">{session.duplicateRows}</strong></div>
+        <div className="rounded-xl border border-slate-200 p-4"><p className="text-xs text-slate-500">Total rows</p><strong className="mt-1 block text-2xl text-slate-950 dark:text-white">{session.totalRows}</strong></div>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-neutral-700 dark:bg-neutral-900"><p className="text-xs text-emerald-700 dark:text-neutral-300">Valid</p><strong className="mt-1 block text-2xl text-emerald-700 dark:text-white">{session.validRows}</strong></div>
+        <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 dark:border-neutral-700 dark:bg-neutral-900"><p className="text-xs text-red-700 dark:text-neutral-300">Invalid</p><strong className="mt-1 block text-2xl text-red-700 dark:text-white">{session.invalidRows}</strong></div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-neutral-700 dark:bg-neutral-900"><p className="text-xs text-amber-700 dark:text-neutral-300">Duplicates</p><strong className="mt-1 block text-2xl text-amber-700 dark:text-white">{session.duplicateRows}</strong></div>
       </div>
 
       {(session.importedRows !== undefined || session.failedRows !== undefined) && (
@@ -632,7 +653,7 @@ export default function ImportReview() {
         <div className="text-sm text-slate-600">
           <strong className="font-semibold text-slate-900">Edit directly in the grid.</strong>
           {" "}Click a cell to edit it. Category and Unit use your business catalogue options.
-          {dirtyCount > 0 && <span className="ml-2 font-medium text-blue-700">{dirtyCount} row(s) with unsaved edits</span>}
+          {dirtyCount > 0 && <span className="ml-2 font-medium text-slate-700 dark:text-neutral-200">{dirtyCount} row(s) with unsaved edits</span>}
         </div>
         <div className="flex shrink-0 gap-2">
           <Button size="sm" variant="outline" disabled={!dirtyCount || savingRows} onClick={() => setShowDiscardEditsConfirmation(true)}>Discard edits</Button>
@@ -665,7 +686,7 @@ export default function ImportReview() {
       <div className="overflow-hidden rounded-xl border border-slate-200">
         <div className="inventory-grid">
           <AgGridReact<GridRow>
-            theme={themeQuartz}
+            theme={gridTheme}
             rowData={gridRows}
             columnDefs={columnDefs}
             defaultColDef={{ resizable: true, sortable: false, suppressMovable: false, wrapHeaderText: true, autoHeaderHeight: true }}
