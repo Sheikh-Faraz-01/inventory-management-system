@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ImportReview from "./components/ImportReview";
 import CatalogManagement from "./components/CatalogManagement";
 import AuthScreen from "./components/AuthScreen";
@@ -10,12 +10,33 @@ import { useTheme } from "./context/ThemeContext";
 
 function App() {
   const [activeTab, setActiveTab] = useState<"import" | "catalog">("import");
+  const [userPopoverOpen, setUserPopoverOpen] = useState(false);
+  const userPopoverRef = useRef<HTMLDivElement>(null);
   const { user, tenant, isLoading, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { toast } = useToast();
 
+  useEffect(() => {
+    if (!userPopoverOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !userPopoverRef.current?.contains(event.target)) {
+        setUserPopoverOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setUserPopoverOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [userPopoverOpen]);
+
   const handleLogout = async () => {
     try {
+      setUserPopoverOpen(false);
       await logout();
       setActiveTab("import");
     } catch (error) {
@@ -57,40 +78,48 @@ function App() {
               <p className="text-xs text-slate-500 dark:text-slate-400">Manage your inventory in one place</p>
             </div>
 
-            <details className="group relative">
-              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl border border-slate-200 bg-white py-2 pl-2 pr-3 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600 dark:hover:bg-slate-800 [&::-webkit-details-marker]:hidden">
-                <span className="flex size-9 items-center justify-center rounded-lg bg-slate-900 text-xs font-semibold text-white dark:bg-slate-100 dark:text-slate-900">{initials || "U"}</span>
-                <span className="min-w-0 text-left">
-                  <span className="block max-w-36 truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{user.name}</span>
-                  <span className="block max-w-36 truncate text-xs text-slate-500 dark:text-slate-400">{user.role}</span>
-                </span>
-                <svg className="size-4 text-slate-400 transition group-open:rotate-180" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              </summary>
+            <div className="relative" ref={userPopoverRef}>
+              <button
+                type="button"
+                aria-label="Open account menu"
+                aria-haspopup="dialog"
+                aria-expanded={userPopoverOpen}
+                onClick={() => setUserPopoverOpen((open) => !open)}
+                className="flex size-11 items-center justify-center rounded-full border border-neutral-300 bg-neutral-900 text-sm font-semibold tracking-wide text-white shadow-sm transition hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2 dark:border-neutral-600 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 dark:focus-visible:ring-offset-neutral-950"
+              >
+                {initials || "U"}
+              </button>
 
-              <div className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl shadow-slate-950/10 dark:border-slate-700 dark:bg-slate-900">
-                <div className="border-b border-slate-100 px-4 py-4 dark:border-slate-800">
-                  <div className="flex items-center gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-100">{initials || "U"}</span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{user.name}</p>
-                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">{user.email}</p>
+              {userPopoverOpen && (
+                <div
+                  role="dialog"
+                  aria-label="Account options"
+                  className="absolute right-0 z-50 mt-3 w-72 overflow-hidden rounded-xl border border-neutral-200 bg-white text-neutral-900 shadow-xl shadow-black/10 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                >
+                  <div className="border-b border-neutral-200 px-4 py-4 dark:border-neutral-800">
+                    <div className="flex items-center gap-3">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-white dark:bg-white dark:text-neutral-950">{initials || "U"}</span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{user.name}</p>
+                        <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">{user.email}</p>
+                      </div>
                     </div>
+                    <p className="mt-3 rounded-lg bg-neutral-100 px-3 py-2 text-xs text-neutral-600 dark:bg-neutral-900 dark:text-neutral-300"><span className="font-medium">Workspace:</span> {tenant?.name || "Your workspace"}</p>
                   </div>
-                  <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300"><span className="font-medium">Workspace:</span> {tenant?.name || "Your workspace"}</p>
+                  <div className="p-2">
+                    <button type="button" onClick={toggleTheme} className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition hover:bg-neutral-100 dark:hover:bg-neutral-900">
+                      <span className="flex items-center gap-2.5"><span aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span>{theme === "light" ? "Switch to dark mode" : "Switch to light mode"}</span>
+                      <span className="text-xs text-neutral-500 dark:text-neutral-400">{theme === "light" ? "Light" : "Dark"}</span>
+                    </button>
+                    <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
+                    <button type="button" onClick={() => void handleLogout()} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30">
+                      <svg className="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 3.5H4.5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1H8m4-3 3.5-3.5L12 6.5m3.5 3.5H7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                      Log out
+                    </button>
+                  </div>
                 </div>
-                <div className="p-2">
-                  <button type="button" onClick={toggleTheme} className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
-                    <span className="flex items-center gap-2.5"><span aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span>{theme === "light" ? "Switch to dark mode" : "Switch to light mode"}</span>
-                    <span className="text-xs text-slate-400">{theme === "light" ? "Light" : "Dark"}</span>
-                  </button>
-                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                  <button type="button" onClick={() => void handleLogout()} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40">
-                    <svg className="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 3.5H4.5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1H8m4-3 3.5-3.5L12 6.5m3.5 3.5H7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                    Log out
-                  </button>
-                </div>
-              </div>
-            </details>
+              )}
+            </div>
           </div>
         </header>
 
