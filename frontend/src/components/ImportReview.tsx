@@ -146,7 +146,10 @@ export default function ImportReview() {
 
   // Restore the active session and any unsaved grid edits for this tenant.
   useEffect(() => {
-    if (!storageKey) return;
+    if (!storageKey) {
+      setIsRestoring(false);
+      return;
+    }
     let cancelled = false;
 
     async function restoreSession() {
