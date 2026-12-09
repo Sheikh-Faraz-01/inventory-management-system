@@ -4,10 +4,10 @@ type ButtonVariant = "default" | "secondary" | "outline" | "ghost" | "destructiv
 type ButtonSize = "default" | "sm" | "icon";
 
 const variants: Record<ButtonVariant, string> = {
-  default: "bg-slate-950 text-white shadow-sm hover:bg-slate-800 focus-visible:ring-slate-400",
-  secondary: "bg-slate-100 text-slate-800 hover:bg-slate-200 focus-visible:ring-slate-300",
-  outline: "border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:ring-slate-300",
-  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-950 focus-visible:ring-slate-300",
+  default: "bg-slate-950 text-white shadow-sm hover:bg-slate-800 focus-visible:ring-slate-400 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 dark:focus-visible:ring-neutral-400",
+  secondary: "bg-slate-100 text-slate-800 hover:bg-slate-200 focus-visible:ring-slate-300 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700 dark:focus-visible:ring-neutral-500",
+  outline: "border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:ring-slate-300 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800 dark:focus-visible:ring-neutral-500",
+  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-950 focus-visible:ring-slate-300 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white dark:focus-visible:ring-neutral-500",
   destructive: "bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:ring-red-300",
 };
 
