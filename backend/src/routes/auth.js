@@ -44,15 +44,13 @@ function publicUser(user) {
 // registration cannot leave behind a partially created business account.
 router.post("/register", async (req, res, next) => {
   try {
-    const name =
-      typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     const businessName =
       typeof req.body?.businessName === "string"
         ? req.body.businessName.trim()
         : "";
     const email = normalizeEmail(req.body?.email);
-    const password =
-      typeof req.body?.password === "string" ? req.body.password : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
 
     if (!name || !businessName || !email || password.length < 8) {
       res.status(400).json({
@@ -113,6 +111,7 @@ router.post("/register", async (req, res, next) => {
       "Set-Cookie",
       sessionCookie(token, SESSION_DURATION_SECONDS),
     );
+    
     res.status(201).json({
       success: true,
       message: "Business account created.",
@@ -127,8 +126,7 @@ router.post("/register", async (req, res, next) => {
 router.post("/login", async (req, res, next) => {
   try {
     const email = normalizeEmail(req.body?.email);
-    const password =
-      typeof req.body?.password === "string" ? req.body.password : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
 
     if (!email || !password) {
       res.status(400).json({

@@ -16,6 +16,7 @@ function normalizeName(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+// Get all categories for the authenticated user's tenant, ordered by name.
 router.get("/", async (_req, res, next) => {
   try {
     const categories = await prisma.category.findMany({
@@ -29,6 +30,7 @@ router.get("/", async (_req, res, next) => {
   }
 });
 
+// Create a new category for the authenticated user's tenant. The name must be unique within the tenant.
 router.post("/", async (req, res, next) => {
   try {
     const name = normalizeName(req.body?.name);
@@ -59,6 +61,7 @@ router.post("/", async (req, res, next) => {
   }
 });
 
+// Update a category's name for the authenticated user's tenant. The name must be unique within the tenant.
 router.patch("/:id", async (req, res, next) => {
   try {
     const name = normalizeName(req.body?.name);
@@ -104,6 +107,8 @@ router.patch("/:id", async (req, res, next) => {
   }
 });
 
+
+// Delete a category for the authenticated user's tenant. If any products are assigned to this category.
 router.delete("/:id", async (req, res, next) => {
   try {
     const result = await prisma.category.deleteMany({

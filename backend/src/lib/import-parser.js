@@ -4,6 +4,8 @@ import { pipeline } from "node:stream/promises";
 import { parse } from "csv-parse";
 import ExcelJS from "exceljs";
 
+
+// Converts different Excel cell value formats into simple, usable JavaScript values.
 function cellValue(value) {
   if (value === null || value === undefined) {
     return null;
@@ -63,6 +65,7 @@ function normalizeHeader(header) {
     .replace(/[^a-z0-9]/g, "");
 }
 
+// Extracts a field value using possible column name aliases and returns a trimmed string or null.
 function getField(data, aliases) {
   const wanted = new Set(aliases);
 
@@ -76,6 +79,7 @@ function getField(data, aliases) {
   return null;
 }
 
+// Creates a normalized row object with the original row number, a data object, and common fields (sku, barcode, name) extracted from the data.
 function makeParsedRow(rowNumber, source) {
   const data = {};
 
@@ -99,6 +103,8 @@ function makeParsedRow(rowNumber, source) {
 // Yield one normalized row at a time. This keeps large imports from requiring
 // the entire CSV/XLSX workbook to be loaded into memory.
 export async function* readImportRows(filePath, extension) {
+
+  // This is for a CSV file. It uses the csv-parse library to read the file in a streaming manner, yielding one row at a time. It also checks for the presence of headers and data rows, throwing errors if they are missing or invalid.
   if (extension === ".csv") {
     let rowNumber = 1;
     let dataRows = 0;
@@ -156,6 +162,7 @@ export async function* readImportRows(filePath, extension) {
     return;
   }
 
+  // This is for an XLSX file. It uses the ExcelJS library to read the file in a streaming manner, yielding one row at a time. It also checks for the presence of headers and data rows, throwing errors if they are missing or invalid.
   if (extension !== ".xlsx") {
     throw new Error("Unsupported file type. Upload a .csv or .xlsx file.");
   }

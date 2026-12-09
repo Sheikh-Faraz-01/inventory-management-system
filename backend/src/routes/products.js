@@ -1,32 +1,44 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireTrustedOrigin } from "../middleware/auth.js";
+
 const router = Router();
 router.use(requireTrustedOrigin, requireAuth);
+
 function tenantIdFrom(res) {
     return res.locals.auth.tenantId;
 }
+
 function parseMoney(value) {
     if (typeof value !== "string" && typeof value !== "number")
         return null;
+    
     const text = String(value).trim();
+
     if (!/^\d{1,10}(\.\d{1,2})?$/.test(text))
         return null;
+
     return text;
 }
+
 function parseQuantity(value) {
     if (value === null || value === undefined || value === "")
         return null;
+
     if (typeof value !== "number" && typeof value !== "string")
         return null;
+
     if (typeof value === "string" && !/^\d+$/.test(value.trim()))
         return null;
+
     const quantity = Number(value);
     return Number.isSafeInteger(quantity) && quantity >= 0 && quantity <= 2147483647 ? quantity : null;
 }
+
 function validText(value) {
     return typeof value === "string" && value.trim().length > 0;
 }
+
 router.get("/", async (req, res, next) => {
     try {
         const tenantId = tenantIdFrom(res);
@@ -34,6 +46,7 @@ router.get("/", async (req, res, next) => {
         const pageSize = Math.min(100, Math.max(1, Number.parseInt(String(req.query.pageSize ?? "20"), 10) || 20));
         const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
         const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
+
         const where = {
             tenantId,
             ...(categoryId ? { categoryId } : {}),
@@ -47,6 +60,7 @@ router.get("/", async (req, res, next) => {
                 }
                 : {}),
         };
+
         const [products, total] = await prisma.$transaction([
             prisma.product.findMany({
                 where,
@@ -60,6 +74,7 @@ router.get("/", async (req, res, next) => {
             }),
             prisma.product.count({ where }),
         ]);
+
         res.json({
             success: true,
             products,
@@ -70,6 +85,8 @@ router.get("/", async (req, res, next) => {
         next(error);
     }
 });
+
+
 router.post("/", async (req, res, next) => {
     try {
         const tenantId = tenantIdFrom(res);
@@ -77,6 +94,7 @@ router.post("/", async (req, res, next) => {
         const costPrice = parseMoney(req.body?.costPrice);
         const sellingPrice = parseMoney(req.body?.sellingPrice);
         const quantity = parseQuantity(req.body?.quantity);
+
         if (!validText(sku) ||
             !validText(name) ||
             !validText(categoryId) ||
@@ -84,20 +102,25 @@ router.post("/", async (req, res, next) => {
             costPrice === null ||
             sellingPrice === null ||
             quantity === null) {
-            res.status(400).json({
+        
+                res.status(400).json({
                 success: false,
                 message: "SKU, name, category, unit, valid non-negative prices, and a non-negative whole-number quantity are required.",
             });
+
             return;
         }
+
         const [category, unit] = await Promise.all([
             prisma.category.findFirst({ where: { id: categoryId, tenantId }, select: { id: true } }),
             prisma.unit.findFirst({ where: { id: unitId, tenantId }, select: { id: true } }),
         ]);
+
         if (!category || !unit) {
             res.status(400).json({ success: false, message: "Select a category and unit belonging to your business." });
             return;
         }
+
         const product = await prisma.product.create({
             data: {
                 tenantId,
@@ -116,6 +139,7 @@ router.post("/", async (req, res, next) => {
                 unit: { select: { id: true, name: true, symbol: true } },
             },
         });
+
         res.status(201).json({ success: true, product });
     }
     catch (error) {
@@ -126,16 +150,20 @@ router.post("/", async (req, res, next) => {
         next(error);
     }
 });
+
 router.patch("/:id", async (req, res, next) => {
     try {
         const tenantId = tenantIdFrom(res);
         const existing = await prisma.product.findFirst({ where: { id: req.params.id, tenantId } });
+        
         if (!existing) {
             res.status(404).json({ success: false, message: "Product not found." });
             return;
         }
+
         const data = {};
         const body = req.body ?? {};
+        
         if (body.sku !== undefined) {
             if (!validText(body.sku)) {
                 res.status(400).json({ success: false, message: "SKU cannot be empty." });
@@ -192,6 +220,7 @@ router.patch("/:id", async (req, res, next) => {
             }
             data.unitId = body.unitId;
         }
+        
         await prisma.product.updateMany({ where: { id: req.params.id, tenantId }, data });
         const product = await prisma.product.findFirst({
             where: { id: req.params.id, tenantId },
@@ -200,6 +229,7 @@ router.patch("/:id", async (req, res, next) => {
                 unit: { select: { id: true, name: true, symbol: true } },
             },
         });
+        
         res.json({ success: true, product });
     }
     catch (error) {
@@ -210,9 +240,11 @@ router.patch("/:id", async (req, res, next) => {
         next(error);
     }
 });
+
+
 router.delete("/:id", async (req, res, next) => {
     try {
-        const result = await prisma.product.deleteMany({
+            const result = await prisma.product.deleteMany({
             where: { id: req.params.id, tenantId: tenantIdFrom(res) },
         });
         if (result.count === 0) {
