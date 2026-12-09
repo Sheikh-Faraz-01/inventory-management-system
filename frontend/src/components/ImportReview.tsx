@@ -215,7 +215,7 @@ export default function ImportReview() {
         search,
       }));
     } catch {
-      setError("Automatic draft recovery is unavailable in this browser. Select Save changes to store your edits in the database, or Discard edits to remove them. Unsaved edits may be lost if you refresh or close this page.");
+      setError("Automatic draft recovery is unavailable in this browser. Save changes stores edited rows in the database, but this browser may not remember which import session to reopen after a refresh. Finish the import before leaving this page. Select Discard edits if you do not want to keep your unsaved cell changes.");
     }
   }, [storageKey, session, dirtyRows, dirtyFields, page, status, search, isRestoring]);
 
