@@ -10,6 +10,7 @@ import {
 } from "ag-grid-community";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
+import { AlertDialog } from "./ui/alert-dialog";
 import { Input } from "./ui/input";
 import { useToast } from "./ui/toaster";
 import {
@@ -605,22 +606,21 @@ export default function ImportReview() {
         </div>
       </div>
 
-      {showDiscardConfirmation && (
-        <div role="alertdialog" aria-labelledby="discard-import-title" aria-describedby="discard-import-description" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
-          <h3 id="discard-import-title" className="text-sm font-semibold text-amber-950">Discard this unfinished import?</h3>
-          <p id="discard-import-description" className="mt-1 text-sm text-amber-900">
-            {session.status === "COMMITTED"
-              ? "You are leaving this completed import and starting a new one. Its completed products remain in your catalogue."
-              : "Starting another upload will permanently discard this import session, its staged rows, and any unsaved cell edits. Products already imported into your catalogue will not be removed."}
-          </p>
-          <div className="mt-3 flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="outline" disabled={discarding} onClick={() => setShowDiscardConfirmation(false)}>Keep editing</Button>
-            <Button size="sm" disabled={discarding} onClick={() => void confirmStartAnotherImport()}>
-              {discarding ? "Discarding…" : "Discard and continue"}
-            </Button>
-          </div>
-        </div>
-      )}
+      <AlertDialog
+        open={showDiscardConfirmation}
+        onOpenChange={setShowDiscardConfirmation}
+        title={session.status === "COMMITTED" ? "Start another import?" : "Discard this unfinished import?"}
+        description={
+          session.status === "COMMITTED"
+            ? "You are leaving this completed import and starting a new one. Its completed products will remain in your catalogue."
+            : "Starting another upload will permanently discard this import session, its staged rows, and any unsaved cell edits. Products already imported into your catalogue will not be removed."
+        }
+        cancelText="Keep reviewing"
+        actionText="Discard and continue"
+        destructive
+        busy={discarding}
+        onAction={() => void confirmStartAnotherImport()}
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
@@ -729,18 +729,16 @@ export default function ImportReview() {
         </div>
       </div>
 
-      {showDiscardEditsConfirmation && (
-        <div role="alertdialog" aria-labelledby="discard-edits-title" aria-describedby="discard-edits-description" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
-          <h3 id="discard-edits-title" className="text-sm font-semibold text-amber-950">Discard unsaved cell edits?</h3>
-          <p id="discard-edits-description" className="mt-1 text-sm text-amber-900">
-            These edits have not been saved to the database. If you discard them, they will be permanently lost. Previously saved row changes will remain.
-          </p>
-          <div className="mt-3 flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="outline" onClick={() => setShowDiscardEditsConfirmation(false)}>Keep edits</Button>
-            <Button size="sm" onClick={confirmDiscardEdits}>Discard edits</Button>
-          </div>
-        </div>
-      )}
+      <AlertDialog
+        open={showDiscardEditsConfirmation}
+        onOpenChange={setShowDiscardEditsConfirmation}
+        title="Discard unsaved cell edits?"
+        description="These edits have not been saved to the database. If you discard them, they will be permanently lost. Previously saved row changes will remain."
+        cancelText="Keep my edits"
+        actionText="Discard edits"
+        destructive
+        onAction={confirmDiscardEdits}
+      />
 
       {(categories.length === 0 || units.length === 0) && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
