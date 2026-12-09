@@ -576,7 +576,9 @@ export default function ImportReview() {
         <div role="alertdialog" aria-labelledby="discard-import-title" aria-describedby="discard-import-description" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
           <h3 id="discard-import-title" className="text-sm font-semibold text-amber-950">Discard this unfinished import?</h3>
           <p id="discard-import-description" className="mt-1 text-sm text-amber-900">
-            Starting another upload will permanently discard this import session, its staged rows, and any unsaved cell edits. Products already imported into your catalogue will not be removed.
+            {session.status === "COMMITTED"
+              ? "You are leaving this completed import and starting a new one. Its completed products remain in your catalogue."
+              : "Starting another upload will permanently discard this import session, its staged rows, and any unsaved cell edits. Products already imported into your catalogue will not be removed."}
           </p>
           <div className="mt-3 flex flex-wrap justify-end gap-2">
             <Button size="sm" variant="outline" disabled={discarding} onClick={() => setShowDiscardConfirmation(false)}>Keep editing</Button>
