@@ -178,7 +178,6 @@ export default function CatalogManagement() {
 
         <Dialog open={showProductForm} onOpenChange={setShowProductForm} title={editingProduct ? "Edit product" : "Add a product"} description="Complete the required fields to add this product. Optional details can be added later.">
           <form onSubmit={submitProduct}>
-                      <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold text-slate-900">{editingProduct ? "Edit product" : "Add a product"}</h3><button type="button" className="text-sm text-slate-500 hover:text-slate-900" onClick={() => setShowProductForm(false)}>Close</button></div>
           {categories.length === 0 || units.length === 0 ? <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Add at least one category and one unit before creating products.</p> : null}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="text-xs font-medium text-slate-600">SKU <span className="text-red-600">*</span><Input className="mt-1" value={productForm.sku} onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })} required /></label>
