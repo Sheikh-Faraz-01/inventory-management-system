@@ -14,6 +14,8 @@ import { Input } from "./ui/input";
 import { useToast } from "./ui/toaster";
 import {
   getImportRows,
+  getImportSession,
+  deleteImportSession,
   uploadImportFile,
   updateImportRow,
   validateImport,
@@ -22,6 +24,7 @@ import {
   type ImportSessionView,
 } from "../services/imports";
 import { getCategories, getUnits, type CatalogCategory, type CatalogUnit } from "../services/catalog";
+import { useAuth } from "../context/AuthContext";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -114,7 +117,12 @@ function makeGridRow(
 }
 
 export default function ImportReview() {
+  const { tenant } = useAuth();
+  const storageKey = tenant?.id ? `inventory-import-draft:${tenant.id}` : null;
   const [session, setSession] = useState<ImportSessionView | null>(null);
+  const [isRestoring, setIsRestoring] = useState(true);
+  const [showDiscardConfirmation, setShowDiscardConfirmation] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [validating, setValidating] = useState(false);
@@ -135,6 +143,75 @@ export default function ImportReview() {
   const [units, setUnits] = useState<CatalogUnit[]>([]);
   const [loadingLookups, setLoadingLookups] = useState(false);
   const { toast } = useToast();
+
+  // Restore the active session and any unsaved grid edits for this tenant.
+  useEffect(() => {
+    if (!storageKey) return;
+    let cancelled = false;
+
+    async function restoreSession() {
+      setIsRestoring(true);
+      const savedState = window.localStorage.getItem(storageKey);
+      if (!savedState) {
+        setIsRestoring(false);
+        return;
+      }
+
+      try {
+        const saved = JSON.parse(savedState) as {
+          sessionId?: string;
+          dirtyRows?: Record<string, Record<string, unknown>>;
+          dirtyFields?: Record<string, string[]>;
+          page?: number;
+          status?: string;
+          search?: string;
+        };
+
+        if (!saved.sessionId) {
+          window.localStorage.removeItem(storageKey);
+          return;
+        }
+
+        const result = await getImportSession(saved.sessionId);
+        if (cancelled) return;
+
+        setDirtyRows(saved.dirtyRows ?? {});
+        setDirtyFields(saved.dirtyFields ?? {});
+        setPage(Math.max(1, saved.page ?? 1));
+        setStatus(saved.status ?? "ALL");
+        setSearch(saved.search ?? "");
+        setSession(result.import);
+      } catch (err) {
+        if (cancelled) return;
+        window.localStorage.removeItem(storageKey);
+        const message = err instanceof Error ? err.message : "The previous import could not be restored.";
+        setError(message);
+        toast({ title: "Could not restore import", description: message, variant: "error" });
+      } finally {
+        if (!cancelled) setIsRestoring(false);
+      }
+    }
+
+    void restoreSession();
+    return () => { cancelled = true; };
+  }, [storageKey, toast]);
+
+  // Persist the active session reference, grid drafts, and review position.
+  useEffect(() => {
+    if (!storageKey || !session || isRestoring) return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify({
+        sessionId: session.id,
+        dirtyRows,
+        dirtyFields,
+        page,
+        status,
+        search,
+      }));
+    } catch {
+      setError("Your browser could not save the local draft. Please save your row changes before leaving this page.");
+    }
+  }, [storageKey, session, dirtyRows, dirtyFields, page, status, search, isRestoring]);
 
   const loadLookups = useCallback(async () => {
     setLoadingLookups(true);
@@ -387,6 +464,7 @@ export default function ImportReview() {
   }
 
   function resetImport() {
+    if (storageKey) window.localStorage.removeItem(storageKey);
     setSession(null);
     setFile(null);
     setRows([]);
@@ -396,6 +474,29 @@ export default function ImportReview() {
     setError("");
     setDirtyRows({});
     setDirtyFields({});
+    setShowDiscardConfirmation(false);
+  }
+
+  async function confirmStartAnotherImport() {
+    if (!session) return;
+    setDiscarding(true);
+    try {
+      if (session.status !== "COMMITTED") {
+        await deleteImportSession(session.id);
+      }
+      resetImport();
+      toast({
+        title: "Ready for another import",
+        description: "The previous unfinished import and its staged edits were discarded. Products already imported remain in your catalogue.",
+        variant: "success",
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not discard the previous import.";
+      setError(message);
+      toast({ title: "Could not start another import", description: message, variant: "error" });
+    } finally {
+      setDiscarding(false);
+    }
   }
 
   const chooseFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -413,6 +514,14 @@ export default function ImportReview() {
     setError("");
     setFile(selected);
   };
+
+  if (isRestoring) {
+    return (
+      <section className="mx-auto max-w-3xl py-12 text-center">
+        <p className="text-sm text-slate-500">Restoring your previous import...</p>
+      </section>
+    );
+  }
 
   if (!session) {
     return (
@@ -450,7 +559,7 @@ export default function ImportReview() {
           <p className="mt-1 text-sm text-slate-500">{session.fileName} · {session.totalRows.toLocaleString()} rows staged</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={savingRows || committing} onClick={resetImport}>Start another import</Button>
+          <Button variant="outline" disabled={savingRows || committing || discarding} onClick={() => setShowDiscardConfirmation(true)}>Start another import</Button>
           <Button variant="outline" disabled={validating || committing || savingRows || dirtyCount > 0 || session.status === "COMMITTED"} onClick={rerunValidation}>
             {validating ? "Validating…" : "Revalidate"}
           </Button>
@@ -459,6 +568,21 @@ export default function ImportReview() {
           </Button>
         </div>
       </div>
+
+      {showDiscardConfirmation && (
+        <div role="alertdialog" aria-labelledby="discard-import-title" aria-describedby="discard-import-description" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+          <h3 id="discard-import-title" className="text-sm font-semibold text-amber-950">Discard this unfinished import?</h3>
+          <p id="discard-import-description" className="mt-1 text-sm text-amber-900">
+            Starting another upload will permanently discard this import session, its staged rows, and any unsaved cell edits. Products already imported into your catalogue will not be removed.
+          </p>
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="outline" disabled={discarding} onClick={() => setShowDiscardConfirmation(false)}>Keep editing</Button>
+            <Button size="sm" disabled={discarding} onClick={() => void confirmStartAnotherImport()}>
+              {discarding ? "Discarding…" : "Discard and continue"}
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 p-4"><p className="text-xs text-slate-500">Total rows</p><strong className="mt-1 block text-2xl">{session.totalRows}</strong></div>
