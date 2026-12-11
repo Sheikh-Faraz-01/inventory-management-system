@@ -333,14 +333,22 @@ export default function ImportReview() {
         fieldColumn("brand", "Brand", 120),
         fieldColumn("description", "Description", 190),
       ] : []),
-      fieldColumn("category", "Category", 132, {
+      fieldColumn("category", "Category", 148, {
         cellEditor: "agSelectCellEditor",
         cellEditorParams: { values: ["", ...categories.map((item) => item.name)] },
+        cellClass: "lookup-dropdown-cell",
+        cellRenderer: (params: ICellRendererParams<GridRow, string>) => (
+          <span className="lookup-cell-content"><span className="lookup-cell-value">{params.value || "Select category"}</span><span className="lookup-cell-chevron" aria-hidden="true">⌄</span></span>
+        ),
         tooltipValueGetter: (params) => params.data?.fieldErrors?.category?.join("\n") ?? "Choose a category from your business catalogue.",
       }),
-      fieldColumn("unit", "Unit", 96, {
+      fieldColumn("unit", "Unit", 112, {
         cellEditor: "agSelectCellEditor",
         cellEditorParams: { values: ["", ...units.map((item) => item.name)] },
+        cellClass: "lookup-dropdown-cell",
+        cellRenderer: (params: ICellRendererParams<GridRow, string>) => (
+          <span className="lookup-cell-content"><span className="lookup-cell-value">{params.value || "Select unit"}</span><span className="lookup-cell-chevron" aria-hidden="true">⌄</span></span>
+        ),
         tooltipValueGetter: (params) => params.data?.fieldErrors?.unit?.join("\n") ?? "Choose a unit from your business catalogue.",
       }),
       fieldColumn("costPrice", "Cost", 104),
@@ -363,8 +371,9 @@ export default function ImportReview() {
       {
         field: "issues",
         headerName: "Validation issues",
-        minWidth: 200,
-        flex: 1,
+        width: 220,
+        minWidth: 220,
+        maxWidth: 220,
         editable: false,
         tooltipValueGetter: (params) => params.value ?? "",
         cellClass: "text-rose-700 text-xs",
@@ -875,6 +884,8 @@ export default function ImportReview() {
             rowData={gridRows}
             columnDefs={columnDefs}
             defaultColDef={{ resizable: true, sortable: false, suppressMovable: true, minWidth: 84, wrapHeaderText: true, autoHeaderHeight: true }}
+            alwaysShowHorizontalScroll
+            suppressHorizontalScroll={false}
             rowHeight={44}
             headerHeight={42}
             tooltipShowDelay={350}
