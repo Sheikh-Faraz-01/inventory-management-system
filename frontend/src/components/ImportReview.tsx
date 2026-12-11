@@ -95,7 +95,7 @@ function makeGridRow(
   const fieldErrors = row.fieldErrors ?? {};
   const issues = Object.entries(fieldErrors)
     .flatMap(([field, messages]) => messages.map((message) => `${field}: ${message}`))
-    .join(" · ");
+    .join("\n");
 
   return {
     id: row.id,
@@ -336,19 +336,11 @@ export default function ImportReview() {
       fieldColumn("category", "Category", 148, {
         cellEditor: "agSelectCellEditor",
         cellEditorParams: { values: ["", ...categories.map((item) => item.name)] },
-        cellClass: "lookup-dropdown-cell",
-        cellRenderer: (params: ICellRendererParams<GridRow, string>) => (
-          <span className="lookup-cell-content"><span className="lookup-cell-value">{params.value || "Select category"}</span><span className="lookup-cell-chevron" aria-hidden="true">⌄</span></span>
-        ),
         tooltipValueGetter: (params) => params.data?.fieldErrors?.category?.join("\n") ?? "Choose a category from your business catalogue.",
       }),
       fieldColumn("unit", "Unit", 112, {
         cellEditor: "agSelectCellEditor",
         cellEditorParams: { values: ["", ...units.map((item) => item.name)] },
-        cellClass: "lookup-dropdown-cell",
-        cellRenderer: (params: ICellRendererParams<GridRow, string>) => (
-          <span className="lookup-cell-content"><span className="lookup-cell-value">{params.value || "Select unit"}</span><span className="lookup-cell-chevron" aria-hidden="true">⌄</span></span>
-        ),
         tooltipValueGetter: (params) => params.data?.fieldErrors?.unit?.join("\n") ?? "Choose a unit from your business catalogue.",
       }),
       fieldColumn("costPrice", "Cost", 104),
@@ -376,6 +368,8 @@ export default function ImportReview() {
         maxWidth: 220,
         editable: false,
         tooltipValueGetter: (params) => params.value ?? "",
+        wrapText: true,
+        autoHeight: true,
         cellClass: "text-rose-700 text-xs",
       },
     ];
