@@ -108,7 +108,7 @@ router.patch("/:id", async (req, res, next) => {
 });
 
 
-// Delete a category for the authenticated user's tenant. If any products are assigned to this category.
+// Delete a category for the authenticated user's tenant. If any products are assigned to this category. 
 router.delete("/:id", async (req, res, next) => {
   try {
     const result = await prisma.category.deleteMany({
