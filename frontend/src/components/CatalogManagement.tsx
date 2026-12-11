@@ -249,28 +249,37 @@ export default function CatalogManagement() {
         ) : (
           <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
+              <table className="w-full min-w-[760px] table-fixed text-left text-sm">
+                <colgroup>
+                  <col className="w-[14%]" />
+                  <col className="w-[22%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[15%]" />
+                </colgroup>
                 <thead className="bg-neutral-50 text-[11px] uppercase tracking-wide text-neutral-500 dark:bg-neutral-900">
                   <tr>
                     {["SKU", "Product", "Category", "Unit", "Stock", "Selling price", "Actions"].map((heading) => (
-                      <th key={heading} className="border-b border-neutral-200 px-3 py-2.5 font-semibold dark:border-neutral-800">{heading}</th>
+                      <th key={heading} className="h-11 border-b border-neutral-200 px-3 py-2 font-semibold dark:border-neutral-800">{heading}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
                   {products.map((product) => (
                     <tr key={product.id} className="transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-900/80">
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-neutral-500">{product.sku}</td>
-                      <td className="max-w-[220px] px-3 py-2.5">
+                      <td className="h-12 whitespace-nowrap px-3 py-2 font-mono text-xs text-neutral-500">{product.sku}</td>
+                      <td className="h-12 max-w-[220px] px-3 py-2">
                         <p className="truncate font-medium text-neutral-900 dark:text-neutral-100">{product.name}</p>
                         {product.barcode && <p className="mt-0.5 truncate text-[11px] text-neutral-500">Barcode: {product.barcode}</p>}
                       </td>
-                      <td className="max-w-[150px] truncate px-3 py-2.5 text-neutral-600 dark:text-neutral-300">{product.category.name}</td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-neutral-600 dark:text-neutral-300">{product.unit.name}</td>
-                      <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-neutral-700 dark:text-neutral-200">{product.quantity.toLocaleString()}</td>
-                      <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-neutral-700 dark:text-neutral-200">{product.sellingPrice}</td>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        <div className="flex items-center gap-1">
+                      <td className="h-12 max-w-[150px] truncate px-3 py-2 text-neutral-600 dark:text-neutral-300">{product.category.name}</td>
+                      <td className="h-12 whitespace-nowrap px-3 py-2 text-neutral-600 dark:text-neutral-300">{product.unit.name}</td>
+                      <td className="h-12 whitespace-nowrap px-3 py-2 tabular-nums text-neutral-700 dark:text-neutral-200">{product.quantity.toLocaleString()}</td>
+                      <td className="h-12 whitespace-nowrap px-3 py-2 tabular-nums text-neutral-700 dark:text-neutral-200">{product.sellingPrice}</td>
+                      <td className="h-12 whitespace-nowrap px-3 py-2">
+                        <div className="flex items-center justify-end gap-1">
                           <Button size="sm" variant="ghost" onClick={() => setSelectedProduct(product)}>Details</Button>
                           <Button size="sm" variant="outline" onClick={() => startEditProduct(product)}>Edit</Button>
                           <Button size="sm" variant="ghost" onClick={() => removeProduct(product.id)}>Delete</Button>
