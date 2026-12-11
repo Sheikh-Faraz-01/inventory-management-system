@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { AgGridReact } from "ag-grid-react";
 import {
   AllCommunityModule,
@@ -170,6 +170,7 @@ export default function ImportReview() {
   const [missingUnits, setMissingUnits] = useState<string[]>([]);
   const [showMissingLookups, setShowMissingLookups] = useState(false);
   const [creatingLookups, setCreatingLookups] = useState(false);
+  const handlingMissingLookups = useRef(false);
   const { toast } = useToast();
 
   // Restore only the active session reference. Unsaved cell edits intentionally
@@ -428,7 +429,8 @@ export default function ImportReview() {
   }
 
   async function createMissingLookupsAndContinue() {
-    if (!session) return;
+    if (!session || handlingMissingLookups.current) return;
+    handlingMissingLookups.current = true;
     setCreatingLookups(true);
     setError("");
     try {
@@ -449,11 +451,13 @@ export default function ImportReview() {
       toast({ title: "Could not resolve catalogue options", description: message, variant: "error" });
     } finally {
       setCreatingLookups(false);
+      handlingMissingLookups.current = false;
     }
   }
 
   async function continueWithoutCreatingLookups() {
-    if (!session) return;
+    if (!session || handlingMissingLookups.current) return;
+    handlingMissingLookups.current = true;
     setShowMissingLookups(false);
     try {
       await validateStagedImport(session.id);
@@ -461,6 +465,8 @@ export default function ImportReview() {
       const message = err instanceof Error ? err.message : "Validation failed.";
       setError(message);
       toast({ title: "Validation failed", description: message, variant: "error" });
+    } finally {
+      handlingMissingLookups.current = false;
     }
   }
 
@@ -669,7 +675,16 @@ export default function ImportReview() {
       <AlertDialog
         open={showMissingLookups}
         onOpenChange={(open) => {
-          if (!creatingLookups) setShowMissingLookups(open);
+          if (open) {
+            setShowMissingLookups(true);
+            return;
+          }
+
+          // Dismissing the prompt means "continue without creating".
+          // Validation still runs so the review table never remains idle.
+          if (!creatingLookups && !validating && !handlingMissingLookups.current) {
+            void continueWithoutCreatingLookups();
+          }
         }}
         title="Categories or units are missing"
         description={
