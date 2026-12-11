@@ -762,24 +762,24 @@ export default function ImportReview() {
       </div>
 
       {(session.importedRows !== undefined || session.failedRows !== undefined) && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
             <p className="text-xs text-emerald-700 dark:text-emerald-400">Imported</p>
-            <strong className="mt-1 block text-2xl text-emerald-700 dark:text-emerald-400">
+            <strong className="mt-0.5 block text-xl leading-6 text-emerald-700 dark:text-emerald-400">
               {session.importedRows ?? 0}
             </strong>
           </div>
 
-          <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 dark:border-red-900/60 dark:bg-red-950/30">
+          <div className="rounded-lg border border-red-200 bg-red-50/50 px-3 py-2.5 dark:border-red-900/60 dark:bg-red-950/30">
             <p className="text-xs text-red-700 dark:text-red-400">Commit failures</p>
-            <strong className="mt-1 block text-2xl text-red-700 dark:text-red-400">
+            <strong className="mt-0.5 block text-xl leading-6 text-red-700 dark:text-red-400">
               {session.failedRows ?? 0}
             </strong>
           </div>
         </div>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Input className="sm:max-w-sm" placeholder="Search SKU or product name…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
         <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 dark:bg-neutral-900">
           {statuses.map((item) => (
@@ -792,7 +792,7 @@ export default function ImportReview() {
 
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-neutral-700 dark:bg-neutral-900/70 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5 dark:border-neutral-700 dark:bg-neutral-900/70 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 text-sm text-slate-600 dark:text-slate-300">
           <p>
             <strong className="font-semibold text-slate-900 dark:text-white">
