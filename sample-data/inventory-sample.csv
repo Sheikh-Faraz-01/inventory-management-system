@@ -1,151 +1,151 @@
-SKU,Product Name,Category,Brand,Cost Price,Selling Price,Quantity,Warehouse,Supplier,Status
-INV-0001,Wireless Mouse 1,Electronics,NovaTech,223,272,7,Lahore Central,Alpha Traders,Active
-INV-0002,Mechanical Keyboard 1,Office Supplies,Vertex,296,373,14,Karachi South,Metro Supply,Active
-INV-0003,USB-C Hub 1,Home & Kitchen,Apex,369,480,21,Islamabad North,Prime Distributors,Active
-INV-0004,LED Desk Lamp 1,Accessories,Orbit,442,592,28,Multan Depot,City Wholesale,Active
-INV-0005,Notebook Set 1,Tools,CoreLine,515,608,35,Lahore Central,Alpha Traders,Active
-INV-0006,Storage Box 1,Electronics,NovaTech,588,717,42,Karachi South,Metro Supply,Active
-INV-0007,Power Adapter 1,Office Supplies,Vertex,661,833,49,Islamabad North,Prime Distributors,Active
-INV-0008,Bluetooth Speaker 1,Home & Kitchen,Apex,734,954,56,Multan Depot,City Wholesale,Active
-INV-0009,Desk Organizer 1,Accessories,Orbit,807,1081,63,Lahore Central,Alpha Traders,Active
-INV-0010,Webcam 1,Tools,CoreLine,880,1038,5,Karachi South,Metro Supply,Active
-INV-0011,Wireless Mouse 2,Electronics,NovaTech,953,1163,12,Islamabad North,Prime Distributors,Active
-INV-0012,Mechanical Keyboard 2,Office Supplies,Vertex,1026,1293,19,Multan Depot,City Wholesale,Active
-INV-0013,USB-C Hub 2,Home & Kitchen,Apex,1099,1429,26,Lahore Central,Alpha Traders,Inactive
-INV-0014,LED Desk Lamp 2,Accessories,Orbit,1172,1570,33,Karachi South,Metro Supply,Active
-INV-0015,Notebook Set 2,Tools,CoreLine,1245,1469,40,Islamabad North,Prime Distributors,Active
-INV-0016,Storage Box 2,Electronics,NovaTech,1318,1608,47,Multan Depot,City Wholesale,Active
-INV-0017,Power Adapter 2,Office Supplies,Vertex,1391,1753,54,Lahore Central,Alpha Traders,Active
-INV-0018,Bluetooth Speaker 2,Home & Kitchen,Apex,1464,1903,61,Karachi South,Metro Supply,Active
-INV-0019,Desk Organizer 2,Accessories,Orbit,1537,2060,3,Islamabad North,Prime Distributors,Active
-INV-0020,Webcam 2,Tools,CoreLine,1610,1900,10,Multan Depot,City Wholesale,Active
-INV-0021,Wireless Mouse 3,Electronics,NovaTech,1683,2053,17,Lahore Central,Alpha Traders,Active
-INV-0022,Mechanical Keyboard 3,Office Supplies,Vertex,1756,2213,24,Karachi South,Metro Supply,Active
-INV-0023,USB-C Hub 3,Home & Kitchen,Apex,1829,2378,31,Islamabad North,Prime Distributors,Active
-INV-0024,LED Desk Lamp 3,Accessories,Orbit,1902,2549,38,Multan Depot,City Wholesale,Active
-INV-0025,Notebook Set 3,Tools,CoreLine,1975,2331,45,Lahore Central,Alpha Traders,Active
-INV-0026,Storage Box 3,Electronics,NovaTech,2048,2499,52,Karachi South,Metro Supply,Inactive
-INV-0027,Power Adapter 3,Office Supplies,Vertex,2121,2672,59,Islamabad North,Prime Distributors,Active
-INV-0028,Bluetooth Speaker 3,Home & Kitchen,Apex,2194,2852,1,Multan Depot,City Wholesale,Active
-INV-0029,Desk Organizer 3,Accessories,Orbit,2267,3038,8,Lahore Central,Alpha Traders,Active
-INV-0030,Webcam 3,Tools,CoreLine,2340,2761,15,Karachi South,Metro Supply,Active
-INV-0031,Wireless Mouse 4,Electronics,NovaTech,2413,2944,22,Islamabad North,Prime Distributors,Active
-INV-0032,Mechanical Keyboard 4,Office Supplies,Vertex,2486,3132,29,Multan Depot,City Wholesale,Active
-INV-0033,USB-C Hub 4,Home & Kitchen,Apex,2559,3327,36,Lahore Central,Alpha Traders,Active
-INV-0034,LED Desk Lamp 4,Accessories,Orbit,2632,3527,43,Karachi South,Metro Supply,Active
-INV-0035,Notebook Set 4,Tools,CoreLine,2705,3192,50,Islamabad North,Prime Distributors,Active
-INV-0036,Storage Box 4,Electronics,NovaTech,2778,3389,57,Multan Depot,City Wholesale,Active
-INV-0037,Power Adapter 4,Office Supplies,Vertex,2851,3592,64,Lahore Central,Alpha Traders,Active
-INV-0038,Bluetooth Speaker 4,Home & Kitchen,Apex,2924,3801,6,Karachi South,Metro Supply,Active
-INV-0039,Desk Organizer 4,Accessories,Orbit,2997,4016,13,Islamabad North,Prime Distributors,Inactive
-INV-0040,Webcam 4,Tools,CoreLine,3070,3623,20,Multan Depot,City Wholesale,Active
-INV-0041,Wireless Mouse 5,Electronics,NovaTech,3143,3834,27,Lahore Central,Alpha Traders,Active
-INV-0042,Mechanical Keyboard 5,Office Supplies,Vertex,3216,4052,34,Karachi South,Metro Supply,Active
-INV-0043,USB-C Hub 5,Home & Kitchen,Apex,3289,4276,41,Islamabad North,Prime Distributors,Active
-INV-0044,LED Desk Lamp 5,Accessories,Orbit,3362,4505,48,Multan Depot,City Wholesale,Active
-INV-0045,Notebook Set 5,Tools,CoreLine,3435,4053,55,Lahore Central,Alpha Traders,Active
-INV-0046,Storage Box 5,Electronics,NovaTech,3508,4280,62,Karachi South,Metro Supply,Active
-INV-0047,Power Adapter 5,Office Supplies,Vertex,3581,4512,4,Islamabad North,Prime Distributors,Active
-INV-0048,Bluetooth Speaker 5,Home & Kitchen,Apex,3654,4750,11,Multan Depot,City Wholesale,Active
-INV-0049,Desk Organizer 5,Accessories,Orbit,3727,4994,18,Lahore Central,Alpha Traders,Active
-INV-0050,Webcam 5,Tools,CoreLine,3800,4484,25,Karachi South,Metro Supply,Active
-INV-0051,Wireless Mouse 6,Electronics,NovaTech,3873,4725,32,Islamabad North,Prime Distributors,Active
-INV-0052,Mechanical Keyboard 6,Office Supplies,Vertex,3946,4972,39,Multan Depot,City Wholesale,Inactive
-INV-0053,USB-C Hub 6,Home & Kitchen,Apex,4019,5225,46,Lahore Central,Alpha Traders,Active
-INV-0054,LED Desk Lamp 6,Accessories,Orbit,4092,5483,53,Karachi South,Metro Supply,Active
-INV-0055,Notebook Set 6,Tools,CoreLine,4165,4915,60,Islamabad North,Prime Distributors,Active
-INV-0056,Storage Box 6,Electronics,NovaTech,4238,5170,2,Multan Depot,City Wholesale,Active
-INV-0057,Power Adapter 6,Office Supplies,Vertex,4311,5432,9,Lahore Central,Alpha Traders,Active
-INV-0058,Bluetooth Speaker 6,Home & Kitchen,Apex,4384,5699,16,Karachi South,Metro Supply,Active
-INV-0059,Desk Organizer 6,Accessories,Orbit,4457,5972,23,Islamabad North,Prime Distributors,Active
-INV-0060,Webcam 6,Tools,CoreLine,4530,5345,30,Multan Depot,City Wholesale,Active
-INV-0061,Wireless Mouse 7,Electronics,NovaTech,4603,5616,37,Lahore Central,Alpha Traders,Active
-INV-0062,Mechanical Keyboard 7,Office Supplies,Vertex,4676,5892,44,Karachi South,Metro Supply,Active
-INV-0063,USB-C Hub 7,Home & Kitchen,Apex,4749,6174,51,Islamabad North,Prime Distributors,Active
-INV-0064,LED Desk Lamp 7,Accessories,Orbit,4822,6461,58,Multan Depot,City Wholesale,Active
-INV-0065,Notebook Set 7,Tools,CoreLine,4895,5776,0,Lahore Central,Alpha Traders,Inactive
-INV-0066,Storage Box 7,Electronics,NovaTech,168,205,7,Karachi South,Metro Supply,Active
-INV-0067,Power Adapter 7,Office Supplies,Vertex,241,304,14,Islamabad North,Prime Distributors,Active
-INV-0068,Bluetooth Speaker 7,Home & Kitchen,Apex,314,408,21,Multan Depot,City Wholesale,Active
-INV-0069,Desk Organizer 7,Accessories,Orbit,387,519,28,Lahore Central,Alpha Traders,Active
-INV-0070,Webcam 7,Tools,CoreLine,460,543,35,Karachi South,Metro Supply,Active
-INV-0071,Wireless Mouse 8,Electronics,NovaTech,533,650,42,Islamabad North,Prime Distributors,Active
-INV-0072,Mechanical Keyboard 8,Office Supplies,Vertex,606,764,49,Multan Depot,City Wholesale,Active
-INV-0073,USB-C Hub 8,Home & Kitchen,Apex,679,883,56,Lahore Central,Alpha Traders,Active
-INV-0074,LED Desk Lamp 8,Accessories,Orbit,752,1008,63,Karachi South,Metro Supply,Active
-INV-0075,Notebook Set 8,Tools,CoreLine,825,974,5,Islamabad North,Prime Distributors,Active
-INV-0076,Storage Box 8,Electronics,NovaTech,898,1096,12,Multan Depot,City Wholesale,Active
-INV-0077,Power Adapter 8,Office Supplies,Vertex,971,1223,19,Lahore Central,Alpha Traders,Active
-INV-0078,Bluetooth Speaker 8,Home & Kitchen,Apex,1044,1357,26,Karachi South,Metro Supply,Inactive
-INV-0079,Desk Organizer 8,Accessories,Orbit,1117,1497,33,Islamabad North,Prime Distributors,Active
-INV-0080,Webcam 8,Tools,CoreLine,1190,1404,40,Multan Depot,City Wholesale,Active
-INV-0081,Wireless Mouse 9,Electronics,NovaTech,1263,1541,47,Lahore Central,Alpha Traders,Active
-INV-0082,Mechanical Keyboard 9,Office Supplies,Vertex,1336,1683,54,Karachi South,Metro Supply,Active
-INV-0083,USB-C Hub 9,Home & Kitchen,Apex,1409,1832,61,Islamabad North,Prime Distributors,Active
-INV-0084,LED Desk Lamp 9,Accessories,Orbit,1482,1986,3,Multan Depot,City Wholesale,Active
-INV-0085,Notebook Set 9,Tools,CoreLine,1555,1835,10,Lahore Central,Alpha Traders,Active
-INV-0086,Storage Box 9,Electronics,NovaTech,1628,1986,17,Karachi South,Metro Supply,Active
-INV-0087,Power Adapter 9,Office Supplies,Vertex,1701,2143,24,Islamabad North,Prime Distributors,Active
-INV-0088,Bluetooth Speaker 9,Home & Kitchen,Apex,1774,2306,31,Multan Depot,City Wholesale,Active
-INV-0089,Desk Organizer 9,Accessories,Orbit,1847,2475,38,Lahore Central,Alpha Traders,Active
-INV-0090,Webcam 9,Tools,CoreLine,1920,2266,45,Karachi South,Metro Supply,Active
-INV-0091,Wireless Mouse 10,Electronics,NovaTech,1993,2431,52,Islamabad North,Prime Distributors,Inactive
-INV-0092,Mechanical Keyboard 10,Office Supplies,Vertex,2066,2603,59,Multan Depot,City Wholesale,Active
-INV-0093,USB-C Hub 10,Home & Kitchen,Apex,2139,2781,1,Lahore Central,Alpha Traders,Active
-INV-0094,LED Desk Lamp 10,Accessories,Orbit,2212,2964,8,Karachi South,Metro Supply,Active
-INV-0095,Notebook Set 10,Tools,CoreLine,2285,2696,15,Islamabad North,Prime Distributors,Active
-INV-0096,Storage Box 10,Electronics,NovaTech,2358,2877,22,Multan Depot,City Wholesale,Active
-INV-0097,Power Adapter 10,Office Supplies,Vertex,2431,3063,29,Lahore Central,Alpha Traders,Active
-INV-0098,Bluetooth Speaker 10,Home & Kitchen,Apex,2504,3255,36,Karachi South,Metro Supply,Active
-INV-0099,Desk Organizer 10,Accessories,Orbit,2577,3453,43,Islamabad North,Prime Distributors,Active
-INV-0100,Webcam 10,Tools,CoreLine,2650,3127,50,Multan Depot,City Wholesale,Active
-INV-0101,Wireless Mouse 11,Electronics,NovaTech,2723,3322,57,Lahore Central,Alpha Traders,Active
-INV-0102,Mechanical Keyboard 11,Office Supplies,Vertex,2796,3523,64,Karachi South,Metro Supply,Active
-INV-0103,USB-C Hub 11,Home & Kitchen,Apex,2869,3730,6,Islamabad North,Prime Distributors,Active
-INV-0104,LED Desk Lamp 11,Accessories,Orbit,2942,3942,13,Multan Depot,City Wholesale,Inactive
-INV-0105,Notebook Set 11,Tools,CoreLine,3015,3558,20,Lahore Central,Alpha Traders,Active
-INV-0106,Storage Box 11,Electronics,NovaTech,3088,3767,27,Karachi South,Metro Supply,Active
-INV-0107,Power Adapter 11,Office Supplies,Vertex,3161,3983,34,Islamabad North,Prime Distributors,Active
-INV-0108,Bluetooth Speaker 11,Home & Kitchen,Apex,3234,4204,41,Multan Depot,City Wholesale,Active
-INV-0109,Desk Organizer 11,Accessories,Orbit,3307,4431,48,Lahore Central,Alpha Traders,Active
-INV-0110,Webcam 11,Tools,CoreLine,3380,3988,55,Karachi South,Metro Supply,Active
-INV-0111,Wireless Mouse 12,Electronics,NovaTech,3453,4213,62,Islamabad North,Prime Distributors,Active
-INV-0112,Mechanical Keyboard 12,Office Supplies,Vertex,3526,4443,4,Multan Depot,City Wholesale,Active
-INV-0113,USB-C Hub 12,Home & Kitchen,Apex,3599,4679,11,Lahore Central,Alpha Traders,Active
-INV-0114,LED Desk Lamp 12,Accessories,Orbit,3672,4920,18,Karachi South,Metro Supply,Active
-INV-0115,Notebook Set 12,Tools,CoreLine,3745,4419,25,Islamabad North,Prime Distributors,Active
-INV-0116,Storage Box 12,Electronics,NovaTech,3818,4658,32,Multan Depot,City Wholesale,Active
-INV-0117,Power Adapter 12,Office Supplies,Vertex,3891,4903,39,Lahore Central,Alpha Traders,Inactive
-INV-0118,Bluetooth Speaker 12,Home & Kitchen,Apex,3964,5153,46,Karachi South,Metro Supply,Active
-INV-0119,Desk Organizer 12,Accessories,Orbit,4037,5410,53,Islamabad North,Prime Distributors,Active
-INV-0120,Webcam 12,Tools,CoreLine,4110,4850,60,Multan Depot,City Wholesale,Active
-INV-0121,Wireless Mouse 13,Electronics,NovaTech,4183,5103,2,Lahore Central,Alpha Traders,Active
-INV-0122,Mechanical Keyboard 13,Office Supplies,Vertex,4256,5363,9,Karachi South,Metro Supply,Active
-INV-0123,USB-C Hub 13,Home & Kitchen,Apex,4329,5628,16,Islamabad North,Prime Distributors,Active
-INV-0124,LED Desk Lamp 13,Accessories,Orbit,4402,5899,23,Multan Depot,City Wholesale,Active
-INV-0125,Notebook Set 13,Tools,CoreLine,4475,5281,30,Lahore Central,Alpha Traders,Active
-INV-0126,Storage Box 13,Electronics,NovaTech,4548,5549,37,Karachi South,Metro Supply,Active
-INV-0127,Power Adapter 13,Office Supplies,Vertex,4621,5822,44,Islamabad North,Prime Distributors,Active
-INV-0128,Bluetooth Speaker 13,Home & Kitchen,Apex,4694,6102,51,Multan Depot,City Wholesale,Active
-INV-0129,Desk Organizer 13,Accessories,Orbit,4767,6388,58,Lahore Central,Alpha Traders,Active
-INV-0130,Webcam 13,Tools,CoreLine,4840,5711,0,Karachi South,Metro Supply,Inactive
-INV-0131,Wireless Mouse 14,Electronics,NovaTech,4913,5994,7,Islamabad North,Prime Distributors,Active
-INV-0132,Mechanical Keyboard 14,Office Supplies,Vertex,186,234,14,Multan Depot,City Wholesale,Active
-INV-0133,USB-C Hub 14,Home & Kitchen,Apex,259,337,21,Lahore Central,Alpha Traders,Active
-INV-0134,LED Desk Lamp 14,Accessories,Orbit,332,445,28,Karachi South,Metro Supply,Active
-INV-0135,Notebook Set 14,Tools,CoreLine,405,478,35,Islamabad North,Prime Distributors,Active
-INV-0136,Storage Box 14,Electronics,NovaTech,478,583,42,Multan Depot,City Wholesale,Active
-INV-0137,Power Adapter 14,Office Supplies,Vertex,551,694,49,Lahore Central,Alpha Traders,Active
-INV-0138,Bluetooth Speaker 14,Home & Kitchen,Apex,624,811,56,Karachi South,Metro Supply,Active
-INV-0139,Desk Organizer 14,Accessories,Orbit,697,934,63,Islamabad North,Prime Distributors,Active
-INV-0140,Webcam 14,Tools,CoreLine,770,909,5,Multan Depot,City Wholesale,Active
-INV-0141,Wireless Mouse 15,Electronics,NovaTech,843,1028,12,Lahore Central,Alpha Traders,Active
-INV-0142,Mechanical Keyboard 15,Office Supplies,Vertex,916,1154,19,Karachi South,Metro Supply,Active
-INV-0143,USB-C Hub 15,Home & Kitchen,Apex,989,1286,26,Islamabad North,Prime Distributors,Inactive
-INV-0144,LED Desk Lamp 15,Accessories,Orbit,1062,1423,33,Multan Depot,City Wholesale,Active
-INV-0145,Notebook Set 15,Tools,CoreLine,1135,1339,40,Lahore Central,Alpha Traders,Active
-INV-0146,Storage Box 15,Electronics,NovaTech,1208,1474,47,Karachi South,Metro Supply,Active
-INV-0147,Power Adapter 15,Office Supplies,Vertex,1281,1614,54,Islamabad North,Prime Distributors,Active
-INV-0148,Bluetooth Speaker 15,Home & Kitchen,Apex,1354,1760,61,Multan Depot,City Wholesale,Active
-INV-0149,Desk Organizer 15,Accessories,Orbit,1427,1912,3,Lahore Central,Alpha Traders,Active
-INV-0150,Webcam 15,Tools,CoreLine,1500,1770,10,Karachi South,Metro Supply,Active
+SKU,Product Name,Category,Unit,Cost Price,Selling Price,Stock
+INV-0001,Wireless Mouse 1,Electronics,Piece,223,272,7
+INV-0002,Mechanical Keyboard 1,Office Supplies,Piece,296,373,14
+INV-0003,USB-C Hub 1,Home & Kitchen,Piece,369,480,21
+INV-0004,LED Desk Lamp 1,Accessories,Piece,442,592,28
+INV-0005,Notebook Set 1,Tools,Piece,515,608,35
+INV-0006,Storage Box 1,Electronics,Piece,588,717,42
+INV-0007,Power Adapter 1,Office Supplies,Piece,661,833,49
+INV-0008,Bluetooth Speaker 1,Home & Kitchen,Piece,734,954,56
+INV-0009,Desk Organizer 1,Accessories,Piece,807,1081,63
+INV-0010,Webcam 1,Tools,Piece,880,1038,5
+INV-0011,Wireless Mouse 2,Electronics,Piece,953,1163,12
+INV-0012,Mechanical Keyboard 2,Office Supplies,Piece,1026,1293,19
+INV-0013,USB-C Hub 2,Home & Kitchen,Piece,1099,1429,26
+INV-0014,LED Desk Lamp 2,Accessories,Piece,1172,1570,33
+INV-0015,Notebook Set 2,Tools,Piece,1245,1469,40
+INV-0016,Storage Box 2,Electronics,Piece,1318,1608,47
+INV-0017,Power Adapter 2,Office Supplies,Piece,1391,1753,54
+INV-0018,Bluetooth Speaker 2,Home & Kitchen,Piece,1464,1903,61
+INV-0019,Desk Organizer 2,Accessories,Piece,1537,2060,3
+INV-0020,Webcam 2,Tools,Piece,1610,1900,10
+INV-0021,Wireless Mouse 3,Electronics,Piece,1683,2053,17
+INV-0022,Mechanical Keyboard 3,Office Supplies,Piece,1756,2213,24
+INV-0023,USB-C Hub 3,Home & Kitchen,Piece,1829,2378,31
+INV-0024,LED Desk Lamp 3,Accessories,Piece,1902,2549,38
+INV-0025,Notebook Set 3,Tools,Piece,1975,2331,45
+INV-0026,Storage Box 3,Electronics,Piece,2048,2499,52
+INV-0027,Power Adapter 3,Office Supplies,Piece,2121,2672,59
+INV-0028,Bluetooth Speaker 3,Home & Kitchen,Piece,2194,2852,1
+INV-0029,Desk Organizer 3,Accessories,Piece,2267,3038,8
+INV-0030,Webcam 3,Tools,Piece,2340,2761,15
+INV-0031,Wireless Mouse 4,Electronics,Piece,2413,2944,22
+INV-0032,Mechanical Keyboard 4,Office Supplies,Piece,2486,3132,29
+INV-0033,USB-C Hub 4,Home & Kitchen,Piece,2559,3327,36
+INV-0034,LED Desk Lamp 4,Accessories,Piece,2632,3527,43
+INV-0035,Notebook Set 4,Tools,Piece,2705,3192,50
+INV-0036,Storage Box 4,Electronics,Piece,2778,3389,57
+INV-0037,Power Adapter 4,Office Supplies,Piece,2851,3592,64
+INV-0038,Bluetooth Speaker 4,Home & Kitchen,Piece,2924,3801,6
+INV-0039,Desk Organizer 4,Accessories,Piece,2997,4016,13
+INV-0040,Webcam 4,Tools,Piece,3070,3623,20
+INV-0041,Wireless Mouse 5,Electronics,Piece,3143,3834,27
+INV-0042,Mechanical Keyboard 5,Office Supplies,Piece,3216,4052,34
+INV-0043,USB-C Hub 5,Home & Kitchen,Piece,3289,4276,41
+INV-0044,LED Desk Lamp 5,Accessories,Piece,3362,4505,48
+INV-0045,Notebook Set 5,Tools,Piece,3435,4053,55
+INV-0046,Storage Box 5,Electronics,Piece,3508,4280,62
+INV-0047,Power Adapter 5,Office Supplies,Piece,3581,4512,4
+INV-0048,Bluetooth Speaker 5,Home & Kitchen,Piece,3654,4750,11
+INV-0049,Desk Organizer 5,Accessories,Piece,3727,4994,18
+INV-0050,Webcam 5,Tools,Piece,3800,4484,25
+INV-0051,Wireless Mouse 6,Electronics,Piece,3873,4725,32
+INV-0052,Mechanical Keyboard 6,Office Supplies,Piece,3946,4972,39
+INV-0053,USB-C Hub 6,Home & Kitchen,Piece,4019,5225,46
+INV-0054,LED Desk Lamp 6,Accessories,Piece,4092,5483,53
+INV-0055,Notebook Set 6,Tools,Piece,4165,4915,60
+INV-0056,Storage Box 6,Electronics,Piece,4238,5170,2
+INV-0057,Power Adapter 6,Office Supplies,Piece,4311,5432,9
+INV-0058,Bluetooth Speaker 6,Home & Kitchen,Piece,4384,5699,16
+INV-0059,Desk Organizer 6,Accessories,Piece,4457,5972,23
+INV-0060,Webcam 6,Tools,Piece,4530,5345,30
+INV-0061,Wireless Mouse 7,Electronics,Piece,4603,5616,37
+INV-0062,Mechanical Keyboard 7,Office Supplies,Piece,4676,5892,44
+INV-0063,USB-C Hub 7,Home & Kitchen,Piece,4749,6174,51
+INV-0064,LED Desk Lamp 7,Accessories,Piece,4822,6461,58
+INV-0065,Notebook Set 7,Tools,Piece,4895,5776,0
+INV-0066,Storage Box 7,Electronics,Piece,168,205,7
+INV-0067,Power Adapter 7,Office Supplies,Piece,241,304,14
+INV-0068,Bluetooth Speaker 7,Home & Kitchen,Piece,314,408,21
+INV-0069,Desk Organizer 7,Accessories,Piece,387,519,28
+INV-0070,Webcam 7,Tools,Piece,460,543,35
+INV-0071,Wireless Mouse 8,Electronics,Piece,533,650,42
+INV-0072,Mechanical Keyboard 8,Office Supplies,Piece,606,764,49
+INV-0073,USB-C Hub 8,Home & Kitchen,Piece,679,883,56
+INV-0074,LED Desk Lamp 8,Accessories,Piece,752,1008,63
+INV-0075,Notebook Set 8,Tools,Piece,825,974,5
+INV-0076,Storage Box 8,Electronics,Piece,898,1096,12
+INV-0077,Power Adapter 8,Office Supplies,Piece,971,1223,19
+INV-0078,Bluetooth Speaker 8,Home & Kitchen,Piece,1044,1357,26
+INV-0079,Desk Organizer 8,Accessories,Piece,1117,1497,33
+INV-0080,Webcam 8,Tools,Piece,1190,1404,40
+INV-0081,Wireless Mouse 9,Electronics,Piece,1263,1541,47
+INV-0082,Mechanical Keyboard 9,Office Supplies,Piece,1336,1683,54
+INV-0083,USB-C Hub 9,Home & Kitchen,Piece,1409,1832,61
+INV-0084,LED Desk Lamp 9,Accessories,Piece,1482,1986,3
+INV-0085,Notebook Set 9,Tools,Piece,1555,1835,10
+INV-0086,Storage Box 9,Electronics,Piece,1628,1986,17
+INV-0087,Power Adapter 9,Office Supplies,Piece,1701,2143,24
+INV-0088,Bluetooth Speaker 9,Home & Kitchen,Piece,1774,2306,31
+INV-0089,Desk Organizer 9,Accessories,Piece,1847,2475,38
+INV-0090,Webcam 9,Tools,Piece,1920,2266,45
+INV-0091,Wireless Mouse 10,Electronics,Piece,1993,2431,52
+INV-0092,Mechanical Keyboard 10,Office Supplies,Piece,2066,2603,59
+INV-0093,USB-C Hub 10,Home & Kitchen,Piece,2139,2781,1
+INV-0094,LED Desk Lamp 10,Accessories,Piece,2212,2964,8
+INV-0095,Notebook Set 10,Tools,Piece,2285,2696,15
+INV-0096,Storage Box 10,Electronics,Piece,2358,2877,22
+INV-0097,Power Adapter 10,Office Supplies,Piece,2431,3063,29
+INV-0098,Bluetooth Speaker 10,Home & Kitchen,Piece,2504,3255,36
+INV-0099,Desk Organizer 10,Accessories,Piece,2577,3453,43
+INV-0100,Webcam 10,Tools,Piece,2650,3127,50
+INV-0101,Wireless Mouse 11,Electronics,Piece,2723,3322,57
+INV-0102,Mechanical Keyboard 11,Office Supplies,Piece,2796,3523,64
+INV-0103,USB-C Hub 11,Home & Kitchen,Piece,2869,3730,6
+INV-0104,LED Desk Lamp 11,Accessories,Piece,2942,3942,13
+INV-0105,Notebook Set 11,Tools,Piece,3015,3558,20
+INV-0106,Storage Box 11,Electronics,Piece,3088,3767,27
+INV-0107,Power Adapter 11,Office Supplies,Piece,3161,3983,34
+INV-0108,Bluetooth Speaker 11,Home & Kitchen,Piece,3234,4204,41
+INV-0109,Desk Organizer 11,Accessories,Piece,3307,4431,48
+INV-0110,Webcam 11,Tools,Piece,3380,3988,55
+INV-0111,Wireless Mouse 12,Electronics,Piece,3453,4213,62
+INV-0112,Mechanical Keyboard 12,Office Supplies,Piece,3526,4443,4
+INV-0113,USB-C Hub 12,Home & Kitchen,Piece,3599,4679,11
+INV-0114,LED Desk Lamp 12,Accessories,Piece,3672,4920,18
+INV-0115,Notebook Set 12,Tools,Piece,3745,4419,25
+INV-0116,Storage Box 12,Electronics,Piece,3818,4658,32
+INV-0117,Power Adapter 12,Office Supplies,Piece,3891,4903,39
+INV-0118,Bluetooth Speaker 12,Home & Kitchen,Piece,3964,5153,46
+INV-0119,Desk Organizer 12,Accessories,Piece,4037,5410,53
+INV-0120,Webcam 12,Tools,Piece,4110,4850,60
+INV-0121,Wireless Mouse 13,Electronics,Piece,4183,5103,2
+INV-0122,Mechanical Keyboard 13,Office Supplies,Piece,4256,5363,9
+INV-0123,USB-C Hub 13,Home & Kitchen,Piece,4329,5628,16
+INV-0124,LED Desk Lamp 13,Accessories,Piece,4402,5899,23
+INV-0125,Notebook Set 13,Tools,Piece,4475,5281,30
+INV-0126,Storage Box 13,Electronics,Piece,4548,5549,37
+INV-0127,Power Adapter 13,Office Supplies,Piece,4621,5822,44
+INV-0128,Bluetooth Speaker 13,Home & Kitchen,Piece,4694,6102,51
+INV-0129,Desk Organizer 13,Accessories,Piece,4767,6388,58
+INV-0130,Webcam 13,Tools,Piece,4840,5711,0
+INV-0131,Wireless Mouse 14,Electronics,Piece,4913,5994,7
+INV-0132,Mechanical Keyboard 14,Office Supplies,Piece,186,234,14
+INV-0133,USB-C Hub 14,Home & Kitchen,Piece,259,337,21
+INV-0134,LED Desk Lamp 14,Accessories,Piece,332,445,28
+INV-0135,Notebook Set 14,Tools,Piece,405,478,35
+INV-0136,Storage Box 14,Electronics,Piece,478,583,42
+INV-0137,Power Adapter 14,Office Supplies,Piece,551,694,49
+INV-0138,Bluetooth Speaker 14,Home & Kitchen,Piece,624,811,56
+INV-0139,Desk Organizer 14,Accessories,Piece,697,934,63
+INV-0140,Webcam 14,Tools,Piece,770,909,5
+INV-0141,Wireless Mouse 15,Electronics,Piece,843,1028,12
+INV-0142,Mechanical Keyboard 15,Office Supplies,Piece,916,1154,19
+INV-0143,USB-C Hub 15,Home & Kitchen,Piece,989,1286,26
+INV-0144,LED Desk Lamp 15,Accessories,Piece,1062,1423,33
+INV-0145,Notebook Set 15,Tools,Piece,1135,1339,40
+INV-0146,Storage Box 15,Electronics,Piece,1208,1474,47
+INV-0147,Power Adapter 15,Office Supplies,Piece,1281,1614,54
+INV-0148,Bluetooth Speaker 15,Home & Kitchen,Piece,1354,1760,61
+INV-0149,Desk Organizer 15,Accessories,Piece,1427,1912,3
+INV-0150,Webcam 15,Tools,Piece,1500,1770,10
