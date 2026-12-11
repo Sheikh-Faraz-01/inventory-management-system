@@ -52,8 +52,15 @@ router.post("/", upload.single("file"), async (req, res, next) => {
         const batch = [];
         const batchSize = 500;
         let totalRows = 0;
+        const categoryNames = new Map();
+        const unitNames = new Map();
 
         for await (const row of readImportRows(file.buffer, extension)) {
+            const categoryName = readValue(row.data, ["category", "categoryname", "productcategory"]);
+            const unitName = readValue(row.data, ["unit", "unitname", "uom"]);
+            if (categoryName) categoryNames.set(normalizeLookup(categoryName), categoryName);
+            if (unitName) unitNames.set(normalizeLookup(unitName), unitName);
+
             batch.push({
                 tenantId,
                 importId: session.id,
@@ -77,6 +84,19 @@ router.post("/", upload.single("file"), async (req, res, next) => {
             await prisma.importRow.createMany({ data: batch });
         }
 
+        const [existingCategories, existingUnits] = await Promise.all([
+            prisma.category.findMany({ where: { tenantId }, select: { name: true } }),
+            prisma.unit.findMany({ where: { tenantId }, select: { name: true } }),
+        ]);
+        const existingCategoryNames = new Set(existingCategories.map((item) => normalizeLookup(item.name)));
+        const existingUnitNames = new Set(existingUnits.map((item) => normalizeLookup(item.name)));
+        const missingCategories = [...categoryNames.entries()]
+            .filter(([normalizedName]) => !existingCategoryNames.has(normalizedName))
+            .map(([, name]) => name);
+        const missingUnits = [...unitNames.entries()]
+            .filter(([normalizedName]) => !existingUnitNames.has(normalizedName))
+            .map(([, name]) => name);
+
         const completed = await prisma.importSession.update({
             where: { id: session.id },
             data: {
@@ -97,8 +117,9 @@ router.post("/", upload.single("file"), async (req, res, next) => {
 
         res.status(201).json({
             success: true,
-            message: "File uploaded and rows staged successfully. Validation is the next step.",
+            message: "File uploaded and rows staged successfully.",
             import: completed,
+            lookups: { missingCategories, missingUnits },
         });
     }
     catch (error) {
@@ -148,6 +169,94 @@ function addError(errors, field, message) {
 function normalizeLookup(value) {
     return value.trim().toLocaleLowerCase();
 }
+
+router.post("/:id/resolve-lookups", async (req, res, next) => {
+    const tenantId = res.locals.auth.tenantId;
+    const importId = req.params.id;
+
+    if (req.body?.createMissing !== true) {
+        res.status(400).json({ success: false, message: "Confirm creation of missing categories and units to continue." });
+        return;
+    }
+
+    try {
+        const session = await prisma.importSession.findFirst({
+            where: { id: importId, tenantId },
+            select: { id: true, status: true },
+        });
+
+        if (!session) {
+            res.status(404).json({ success: false, message: "Import session not found." });
+            return;
+        }
+
+        if (["PROCESSING", "COMMITTING", "COMMITTED"].includes(session.status)) {
+            res.status(409).json({ success: false, message: "This import cannot create catalogue options in its current state." });
+            return;
+        }
+
+        const categoryNames = new Map();
+        const unitNames = new Map();
+        let lastRowNumber = 0;
+
+        while (true) {
+            const rows = await prisma.importRow.findMany({
+                where: { tenantId, importId, rowNumber: { gt: lastRowNumber } },
+                orderBy: { rowNumber: "asc" },
+                take: 500,
+                select: { rowNumber: true, data: true },
+            });
+
+            if (!rows.length) break;
+            lastRowNumber = rows[rows.length - 1].rowNumber;
+
+            for (const row of rows) {
+                const categoryName = readValue(row.data, ["category", "categoryname", "productcategory"]);
+                const unitName = readValue(row.data, ["unit", "unitname", "uom"]);
+                if (categoryName) categoryNames.set(normalizeLookup(categoryName), categoryName);
+                if (unitName) unitNames.set(normalizeLookup(unitName), unitName);
+            }
+        }
+
+        const created = await prisma.$transaction(async (tx) => {
+            const [existingCategories, existingUnits] = await Promise.all([
+                tx.category.findMany({ where: { tenantId }, select: { name: true } }),
+                tx.unit.findMany({ where: { tenantId }, select: { name: true } }),
+            ]);
+
+            const existingCategoryNames = new Set(existingCategories.map((item) => normalizeLookup(item.name)));
+            const existingUnitNames = new Set(existingUnits.map((item) => normalizeLookup(item.name)));
+            const categoriesToCreate = [...categoryNames.entries()]
+                .filter(([normalizedName]) => !existingCategoryNames.has(normalizedName))
+                .map(([, name]) => ({ tenantId, name }));
+            const unitsToCreate = [...unitNames.entries()]
+                .filter(([normalizedName]) => !existingUnitNames.has(normalizedName))
+                .map(([, name]) => ({ tenantId, name }));
+
+            const [categoryResult, unitResult] = await Promise.all([
+                categoriesToCreate.length
+                    ? tx.category.createMany({ data: categoriesToCreate, skipDuplicates: true })
+                    : Promise.resolve({ count: 0 }),
+                unitsToCreate.length
+                    ? tx.unit.createMany({ data: unitsToCreate, skipDuplicates: true })
+                    : Promise.resolve({ count: 0 }),
+            ]);
+
+            return {
+                categories: categoryResult.count,
+                units: unitResult.count,
+            };
+        });
+
+        res.json({
+            success: true,
+            message: "Missing categories and units have been created. You can now validate the import.",
+            created,
+        });
+    } catch (error) {
+        next(error);
+    }
+});
 
 function validMoney(value) {
     return /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(value);

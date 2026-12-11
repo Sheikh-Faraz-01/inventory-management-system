@@ -20,6 +20,7 @@ import {
   uploadImportFile,
   updateImportRow,
   validateImport,
+  resolveImportLookups,
   commitImport,
   type ImportRowView,
   type ImportSessionView,
@@ -165,6 +166,10 @@ export default function ImportReview() {
   const [categories, setCategories] = useState<CatalogCategory[]>([]);
   const [units, setUnits] = useState<CatalogUnit[]>([]);
   const [loadingLookups, setLoadingLookups] = useState(false);
+  const [missingCategories, setMissingCategories] = useState<string[]>([]);
+  const [missingUnits, setMissingUnits] = useState<string[]>([]);
+  const [showMissingLookups, setShowMissingLookups] = useState(false);
+  const [creatingLookups, setCreatingLookups] = useState(false);
   const { toast } = useToast();
 
   // Restore only the active session reference. Unsaved cell edits intentionally
@@ -390,10 +395,17 @@ export default function ImportReview() {
       setStatus("ALL");
       setSearch("");
       toast({ title: "File staged", description: result.message, variant: "success" });
-      setValidating(true);
-      const validated = await validateImport(result.import.id);
-      setSession(validated.import);
-      toast({ title: "Validation complete", description: validated.message, variant: "success" });
+
+      if (result.lookups.missingCategories.length || result.lookups.missingUnits.length) {
+        setMissingCategories(result.lookups.missingCategories);
+        setMissingUnits(result.lookups.missingUnits);
+        setShowMissingLookups(true);
+      } else {
+        setValidating(true);
+        const validated = await validateImport(result.import.id);
+        setSession(validated.import);
+        toast({ title: "Validation complete", description: validated.message, variant: "success" });
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Upload failed.";
       setError(message);
@@ -401,6 +413,54 @@ export default function ImportReview() {
     } finally {
       setUploading(false);
       setValidating(false);
+    }
+  }
+
+  async function validateStagedImport(importId: string) {
+    setValidating(true);
+    try {
+      const validated = await validateImport(importId);
+      setSession(validated.import);
+      toast({ title: "Validation complete", description: validated.message, variant: "success" });
+    } finally {
+      setValidating(false);
+    }
+  }
+
+  async function createMissingLookupsAndContinue() {
+    if (!session) return;
+    setCreatingLookups(true);
+    setError("");
+    try {
+      const result = await resolveImportLookups(session.id);
+      setShowMissingLookups(false);
+      setMissingCategories([]);
+      setMissingUnits([]);
+      await loadLookups();
+      toast({
+        title: "Catalogue options created",
+        description: `${result.created.categories} categor(ies) and ${result.created.units} unit(s) created. Continuing import validation.`,
+        variant: "success",
+      });
+      await validateStagedImport(session.id);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not create missing categories and units.";
+      setError(message);
+      toast({ title: "Could not resolve catalogue options", description: message, variant: "error" });
+    } finally {
+      setCreatingLookups(false);
+    }
+  }
+
+  async function continueWithoutCreatingLookups() {
+    if (!session) return;
+    setShowMissingLookups(false);
+    try {
+      await validateStagedImport(session.id);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Validation failed.";
+      setError(message);
+      toast({ title: "Validation failed", description: message, variant: "error" });
     }
   }
 
@@ -605,6 +665,40 @@ export default function ImportReview() {
           </Button>
         </div>
       </div>
+
+      <AlertDialog
+        open={showMissingLookups}
+        onOpenChange={(open) => {
+          if (!creatingLookups) setShowMissingLookups(open);
+        }}
+        title="Categories or units are missing"
+        description={
+          <div className="space-y-3">
+            <p>Some names in your spreadsheet do not exist in your business catalogue. Create them automatically to map the rows and continue?</p>
+            {missingCategories.length > 0 && (
+              <div>
+                <p className="mb-1 font-medium text-slate-900 dark:text-neutral-100">Categories to create</p>
+                <ul className="list-inside list-disc space-y-1">
+                  {missingCategories.map((name) => <li key={name}>{name}</li>)}
+                </ul>
+              </div>
+            )}
+            {missingUnits.length > 0 && (
+              <div>
+                <p className="mb-1 font-medium text-slate-900 dark:text-neutral-100">Units to create</p>
+                <ul className="list-inside list-disc space-y-1">
+                  {missingUnits.map((name) => <li key={name}>{name}</li>)}
+                </ul>
+              </div>
+            )}
+            <p className="text-xs">Existing categories and units will be matched automatically. Only the missing entries listed above will be created.</p>
+          </div>
+        }
+        cancelText="Continue without creating"
+        actionText="Create all & continue"
+        busy={creatingLookups}
+        onAction={() => void createMissingLookupsAndContinue()}
+      />
 
       <AlertDialog
         open={showDiscardConfirmation}

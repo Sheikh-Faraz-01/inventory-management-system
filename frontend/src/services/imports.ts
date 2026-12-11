@@ -71,6 +71,7 @@ export function uploadImportFile(file: File) {
     success: boolean;
     message: string;
     import: ImportSessionView;
+    lookups: { missingCategories: string[]; missingUnits: string[] };
   }>("/imports", { method: "POST", body });
 }
 
@@ -81,6 +82,17 @@ export function getImportSession(id: string) {
 export function deleteImportSession(id: string) {
   return request<{ success: boolean; message: string }>(`/imports/${id}`, {
     method: "DELETE",
+  });
+}
+
+export function resolveImportLookups(id: string) {
+  return request<{
+    success: boolean;
+    message: string;
+    created: { categories: number; units: number };
+  }>(`/imports/${id}/resolve-lookups`, {
+    method: "POST",
+    body: JSON.stringify({ createMissing: true }),
   });
 }
 
