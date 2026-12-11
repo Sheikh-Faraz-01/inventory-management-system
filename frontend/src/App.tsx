@@ -127,7 +127,7 @@ function App() {
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800 sm:px-5">
             <div className="flex items-center gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800">
               <button onClick={() => setActiveTab("import")} className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${activeTab === "import" ? "bg-white text-neutral-950 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-neutral-500 hover:bg-white/70 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-700/70 dark:hover:text-neutral-100"}`}>CSV / Excel Import</button>
-              <button onClick={() => setActiveTab("catalog")} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === "catalog" ? "bg-white text-slate-950 shadow-sm dark:bg-slate-700 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"}`}>Product catalog</button>
+              <button onClick={() => setActiveTab("catalog")} className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${activeTab === "catalog" ? "bg-white text-neutral-950 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-neutral-500 hover:bg-white/70 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-700/70 dark:hover:text-neutral-100"}`}>Product catalog</button>
             </div>
           </div>
           <div className="p-4 sm:p-5 lg:p-6">
