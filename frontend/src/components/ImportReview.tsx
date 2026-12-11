@@ -865,15 +865,7 @@ export default function ImportReview() {
             {showOptionalColumns ? "Hide optional columns" : "Show optional columns"}
           </Button>
 
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={dirtyCount > 0 || checkingMissingLookups || creatingLookups || savingRows || committing || session.status === "COMMITTED"}
-            onClick={() => void findMissingLookups()}
-            title={dirtyCount > 0 ? "Save your edits before scanning the staged rows." : "Find categories and units missing from your business catalogue."}
-          >
-            {checkingMissingLookups ? "Checking…" : "Find missing options"}
-          </Button>
+
 
           <Button
             size="sm"
@@ -904,6 +896,24 @@ export default function ImportReview() {
           Create them in Product catalog, then select Refresh options here.
         </p>
       )}
+
+      <div className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">Missing categories or units?</p>
+          <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Scan the saved import rows and add missing options to your business catalogue without restarting the import.</p>
+          {dirtyCount > 0 && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Save your {dirtyCount} unsaved row edit(s) before scanning.</p>}
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          className="shrink-0"
+          disabled={dirtyCount > 0 || checkingMissingLookups || creatingLookups || savingRows || committing || session.status === "COMMITTED"}
+          onClick={() => void findMissingLookups()}
+          title={dirtyCount > 0 ? "Save your edits before scanning the staged rows." : "Find categories and units missing from your business catalogue."}
+        >
+          {checkingMissingLookups ? "Checking catalogue…" : "Map categories & units"}
+        </Button>
+      </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
         <div className="inventory-grid inventory-grid-compact">
