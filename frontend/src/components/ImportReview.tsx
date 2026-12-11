@@ -669,7 +669,16 @@ export default function ImportReview() {
       <AlertDialog
         open={showMissingLookups}
         onOpenChange={(open) => {
-          if (!creatingLookups) setShowMissingLookups(open);
+          if (open) {
+            setShowMissingLookups(true);
+            return;
+          }
+
+          // Dismissing the prompt means "continue without creating".
+          // Validation still runs so the review table never remains idle.
+          if (!creatingLookups && !validating) {
+            void continueWithoutCreatingLookups();
+          }
         }}
         title="Categories or units are missing"
         description={
