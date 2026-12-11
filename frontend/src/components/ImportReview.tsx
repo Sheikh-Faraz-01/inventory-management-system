@@ -21,6 +21,7 @@ import {
   updateImportRow,
   validateImport,
   resolveImportLookups,
+  getMissingImportLookups,
   commitImport,
   type ImportRowView,
   type ImportSessionView,
@@ -171,6 +172,7 @@ export default function ImportReview() {
   const [missingUnits, setMissingUnits] = useState<string[]>([]);
   const [showMissingLookups, setShowMissingLookups] = useState(false);
   const [creatingLookups, setCreatingLookups] = useState(false);
+  const [checkingMissingLookups, setCheckingMissingLookups] = useState(false);
   const handlingMissingLookups = useRef(false);
   const { toast } = useToast();
 
@@ -430,6 +432,28 @@ export default function ImportReview() {
       toast({ title: "Validation complete", description: validated.message, variant: "success" });
     } finally {
       setValidating(false);
+    }
+  }
+
+  async function findMissingLookups() {
+    if (!session || dirtyCount > 0 || checkingMissingLookups || creatingLookups) return;
+    setCheckingMissingLookups(true);
+    setError("");
+    try {
+      const result = await getMissingImportLookups(session.id);
+      setMissingCategories(result.missingCategories);
+      setMissingUnits(result.missingUnits);
+      if (!result.missingCategories.length && !result.missingUnits.length) {
+        toast({ title: "Catalogue is up to date", description: "All category and unit values in the saved import rows already exist in your business catalogue.", variant: "success" });
+        return;
+      }
+      setShowMissingLookups(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not check for missing categories and units.";
+      setError(message);
+      toast({ title: "Could not check catalogue options", description: message, variant: "error" });
+    } finally {
+      setCheckingMissingLookups(false);
     }
   }
 
@@ -839,6 +863,16 @@ export default function ImportReview() {
             onClick={() => setShowOptionalColumns((visible) => !visible)}
           >
             {showOptionalColumns ? "Hide optional columns" : "Show optional columns"}
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={dirtyCount > 0 || checkingMissingLookups || creatingLookups || savingRows || committing || session.status === "COMMITTED"}
+            onClick={() => void findMissingLookups()}
+            title={dirtyCount > 0 ? "Save your edits before scanning the staged rows." : "Find categories and units missing from your business catalogue."}
+          >
+            {checkingMissingLookups ? "Checking…" : "Find missing options"}
           </Button>
 
           <Button
