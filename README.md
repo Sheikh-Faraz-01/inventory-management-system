@@ -380,7 +380,18 @@ SKU duplicates are checked within the uploaded import and against products alrea
 
 ### Sample data
 
-A sample file is available at `sample-data/inventory-sample.csv`. It is illustrative data, not a guaranteed ready-to-import template: it contains extra legacy columns and does not currently include the required Unit column. Before importing it, add a Unit column, ensure all required fields are present, and create matching categories and units in the application.
+A ready-to-use example file is available at [`sample-data/inventory-sample.csv`](sample-data/inventory-sample.csv). It follows the current importer fields and contains realistic sample products with unique SKUs, category and unit values, prices, and stock quantities. Optional fields (Barcode, Brand, and Description) are intentionally omitted.
+
+**How to use the sample file**
+
+1. Download `inventory-sample.csv` from the repository (open the file and choose **Raw**, then save it), or use the copy already present in your local clone under `sample-data/`.
+2. Start the backend and frontend, then register or sign in to your own business account.
+3. Open **CSV / Excel Import** and upload `sample-data/inventory-sample.csv`.
+4. The file includes example categories and units such as `Electronics`, `Office Supplies`, `Piece`, `Pack`, and `Set`. These are sample lookup values, not automatically preloaded into a new business.
+5. If those categories or units do not exist in the signed-in business catalogue, use the initial missing-options prompt to create them, or continue without creating them and later choose **Find missing options** in the import review toolbar. You can also create them manually in Product Catalog.
+6. Review validation results, correct any issues if needed, save edits, revalidate, and import the valid rows.
+
+The sample file is safe to reuse for testing in a fresh business account. If you upload it again after importing the same SKUs, the existing products will be reported as duplicate SKUs, because SKU is unique within a business.
 
 ## Import session recovery
 
@@ -568,7 +579,7 @@ Run commands from the indicated directory.
 - Manually verify registration/login/logout, tenant separation, catalog CRUD, CSV/XLSX upload, validation, row editing/saving, pagination/filter/search, commit, and retry of failed rows after making changes.
 - Uploads are capped at 50 MB and the backend temporarily holds the uploaded file buffer in memory. This is not an unbounded streaming-to-disk upload implementation.
 - The XLSX importer reads the first worksheet only.
-- The sample CSV needs a Unit column and matching catalog setup before it can pass validation.
+- The sample CSV demonstrates the current import format. Category and unit lookup records must exist in the active tenant; the import workflow can help create missing values.
 
 ## Security and operational notes
 

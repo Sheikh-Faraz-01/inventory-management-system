@@ -85,6 +85,14 @@ export function deleteImportSession(id: string) {
   });
 }
 
+export function getMissingImportLookups(id: string) {
+  return request<{
+    success: boolean;
+    missingCategories: string[];
+    missingUnits: string[];
+  }>(`/imports/${id}/missing-lookups`);
+}
+
 export function resolveImportLookups(id: string) {
   return request<{
     success: boolean;

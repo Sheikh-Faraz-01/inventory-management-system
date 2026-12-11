@@ -21,6 +21,7 @@ import {
   updateImportRow,
   validateImport,
   resolveImportLookups,
+  getMissingImportLookups,
   commitImport,
   type ImportRowView,
   type ImportSessionView,
@@ -95,7 +96,7 @@ function makeGridRow(
   const fieldErrors = row.fieldErrors ?? {};
   const issues = Object.entries(fieldErrors)
     .flatMap(([field, messages]) => messages.map((message) => `${field}: ${message}`))
-    .join(" · ");
+    .join("\n");
 
   return {
     id: row.id,
@@ -156,6 +157,7 @@ export default function ImportReview() {
   const [pageSize] = useState(25);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [showOptionalColumns, setShowOptionalColumns] = useState(false);
   const [status, setStatus] = useState("ALL");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -170,6 +172,7 @@ export default function ImportReview() {
   const [missingUnits, setMissingUnits] = useState<string[]>([]);
   const [showMissingLookups, setShowMissingLookups] = useState(false);
   const [creatingLookups, setCreatingLookups] = useState(false);
+  const [checkingMissingLookups, setCheckingMissingLookups] = useState(false);
   const handlingMissingLookups = useRef(false);
   const { toast } = useToast();
 
@@ -324,29 +327,31 @@ export default function ImportReview() {
     });
 
     return [
-      { field: "rowNumber", headerName: "Row", width: 82, pinned: "left", editable: false },
-      fieldColumn("sku", "SKU", 145),
-      fieldColumn("name", "Product name", 190),
-      fieldColumn("barcode", "Barcode", 145),
-      fieldColumn("brand", "Brand", 130),
-      fieldColumn("description", "Description", 190),
-      fieldColumn("category", "Category", 170, {
+      { field: "rowNumber", headerName: "#", width: 58, minWidth: 54, maxWidth: 64, pinned: "left", editable: false },
+      fieldColumn("sku", "SKU", 112),
+      fieldColumn("name", "Product", 155),
+      ...(showOptionalColumns ? [
+        fieldColumn("barcode", "Barcode", 120),
+        fieldColumn("brand", "Brand", 120),
+        fieldColumn("description", "Description", 190),
+      ] : []),
+      fieldColumn("category", "Category", 148, {
         cellEditor: "agSelectCellEditor",
         cellEditorParams: { values: ["", ...categories.map((item) => item.name)] },
         tooltipValueGetter: (params) => params.data?.fieldErrors?.category?.join("\n") ?? "Choose a category from your business catalogue.",
       }),
-      fieldColumn("unit", "Unit", 145, {
+      fieldColumn("unit", "Unit", 112, {
         cellEditor: "agSelectCellEditor",
         cellEditorParams: { values: ["", ...units.map((item) => item.name)] },
         tooltipValueGetter: (params) => params.data?.fieldErrors?.unit?.join("\n") ?? "Choose a unit from your business catalogue.",
       }),
-      fieldColumn("costPrice", "Cost price", 125),
-      fieldColumn("sellingPrice", "Selling price", 135),
-      fieldColumn("quantity", "Quantity", 110),
+      fieldColumn("costPrice", "Cost", 104),
+      fieldColumn("sellingPrice", "Selling", 112),
+      fieldColumn("quantity", "Qty", 84),
       {
         field: "status",
         headerName: "Status",
-        width: 145,
+        width: 108,
         editable: false,
         cellRenderer: (params: ICellRendererParams<GridRow, string>) => {
           const value = params.value ?? "UNKNOWN";
@@ -360,15 +365,17 @@ export default function ImportReview() {
       {
         field: "issues",
         headerName: "Validation issues",
-        minWidth: 250,
-        flex: 1,
+        width: 220,
+        minWidth: 220,
+        maxWidth: 220,
         editable: false,
+        tooltipValueGetter: (params) => params.value ?? "",
         wrapText: true,
         autoHeight: true,
         cellClass: "text-rose-700 text-xs",
       },
     ];
-  }, [editable, categories, units]);
+  }, [editable, categories, units, showOptionalColumns]);
 
   function handleCellValueChanged(event: CellValueChangedEvent<GridRow>) {
     const field = event.colDef.field as EditableField | undefined;
@@ -425,6 +432,28 @@ export default function ImportReview() {
       toast({ title: "Validation complete", description: validated.message, variant: "success" });
     } finally {
       setValidating(false);
+    }
+  }
+
+  async function findMissingLookups() {
+    if (!session || dirtyCount > 0 || checkingMissingLookups || creatingLookups) return;
+    setCheckingMissingLookups(true);
+    setError("");
+    try {
+      const result = await getMissingImportLookups(session.id);
+      setMissingCategories(result.missingCategories);
+      setMissingUnits(result.missingUnits);
+      if (!result.missingCategories.length && !result.missingUnits.length) {
+        toast({ title: "Catalogue is up to date", description: "All category and unit values in the saved import rows already exist in your business catalogue.", variant: "success" });
+        return;
+      }
+      setShowMissingLookups(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not check for missing categories and units.";
+      setError(message);
+      toast({ title: "Could not check catalogue options", description: message, variant: "error" });
+    } finally {
+      setCheckingMissingLookups(false);
     }
   }
 
@@ -731,59 +760,59 @@ export default function ImportReview() {
         onAction={() => void confirmStartAnotherImport()}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 dark:border-neutral-700 dark:bg-neutral-900">
           <p className="text-xs text-slate-500 dark:text-slate-400">Total rows</p>
-          <strong className="mt-1 block text-2xl text-slate-950 dark:text-white">
+          <strong className="mt-0.5 block text-xl leading-6 text-slate-950 dark:text-white">
             {session.totalRows}
           </strong>
         </div>
 
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
           <p className="text-xs text-emerald-700 dark:text-emerald-400">Valid</p>
-          <strong className="mt-1 block text-2xl text-emerald-700 dark:text-emerald-400">
+          <strong className="mt-0.5 block text-xl leading-6 text-emerald-700 dark:text-emerald-400">
             {session.validRows}
           </strong>
         </div>
 
-        <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 dark:border-red-900/60 dark:bg-red-950/30">
+        <div className="rounded-lg border border-red-200 bg-red-50/50 px-3 py-2.5 dark:border-red-900/60 dark:bg-red-950/30">
           <p className="text-xs text-red-700 dark:text-red-400">Invalid</p>
-          <strong className="mt-1 block text-2xl text-red-700 dark:text-red-400">
+          <strong className="mt-0.5 block text-xl leading-6 text-red-700 dark:text-red-400">
             {session.invalidRows}
           </strong>
         </div>
 
-        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-900/60 dark:bg-amber-950/30">
+        <div className="rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2.5 dark:border-amber-900/60 dark:bg-amber-950/30">
           <p className="text-xs text-amber-700 dark:text-amber-400">Duplicates</p>
-          <strong className="mt-1 block text-2xl text-amber-700 dark:text-amber-400">
+          <strong className="mt-0.5 block text-xl leading-6 text-amber-700 dark:text-amber-400">
             {session.duplicateRows}
           </strong>
         </div>
       </div>
 
       {(session.importedRows !== undefined || session.failedRows !== undefined) && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
             <p className="text-xs text-emerald-700 dark:text-emerald-400">Imported</p>
-            <strong className="mt-1 block text-2xl text-emerald-700 dark:text-emerald-400">
+            <strong className="mt-0.5 block text-xl leading-6 text-emerald-700 dark:text-emerald-400">
               {session.importedRows ?? 0}
             </strong>
           </div>
 
-          <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 dark:border-red-900/60 dark:bg-red-950/30">
+          <div className="rounded-lg border border-red-200 bg-red-50/50 px-3 py-2.5 dark:border-red-900/60 dark:bg-red-950/30">
             <p className="text-xs text-red-700 dark:text-red-400">Commit failures</p>
-            <strong className="mt-1 block text-2xl text-red-700 dark:text-red-400">
+            <strong className="mt-0.5 block text-xl leading-6 text-red-700 dark:text-red-400">
               {session.failedRows ?? 0}
             </strong>
           </div>
         </div>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Input className="sm:max-w-sm" placeholder="Search SKU or product name…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
-        <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
+        <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 dark:bg-neutral-900">
           {statuses.map((item) => (
-            <button key={item} onClick={() => { setStatus(item); setPage(1); }} className={`rounded-md px-3 py-2 text-xs font-medium ${status === item ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
+            <button key={item} onClick={() => { setStatus(item); setPage(1); }} className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${status === item ? "bg-white text-slate-900 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-slate-500 hover:bg-white/70 hover:text-slate-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"}`}>
               {item === "ALL" ? "All rows" : item === "FAILED" ? "Commit failed" : item[0] + item.slice(1).toLowerCase()}
             </button>
           ))}
@@ -792,7 +821,7 @@ export default function ImportReview() {
 
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-neutral-700 dark:bg-neutral-900/70 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5 dark:border-neutral-700 dark:bg-neutral-900/70 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 text-sm text-slate-600 dark:text-slate-300">
           <p>
             <strong className="font-semibold text-slate-900 dark:text-white">
@@ -830,6 +859,17 @@ export default function ImportReview() {
           <Button
             size="sm"
             variant="outline"
+            aria-pressed={showOptionalColumns}
+            onClick={() => setShowOptionalColumns((visible) => !visible)}
+          >
+            {showOptionalColumns ? "Hide optional columns" : "Show optional columns"}
+          </Button>
+
+
+
+          <Button
+            size="sm"
+            variant="outline"
             disabled={loadingLookups}
             onClick={() => void loadLookups()}
           >
@@ -857,13 +897,36 @@ export default function ImportReview() {
         </p>
       )}
 
+      <div className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">Missing categories or units?</p>
+          <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Scan the saved import rows and add missing options to your business catalogue without restarting the import.</p>
+          {dirtyCount > 0 && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Save your {dirtyCount} unsaved row edit(s) before scanning.</p>}
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          className="shrink-0"
+          disabled={dirtyCount > 0 || checkingMissingLookups || creatingLookups || savingRows || committing || session.status === "COMMITTED"}
+          onClick={() => void findMissingLookups()}
+          title={dirtyCount > 0 ? "Save your edits before scanning the staged rows." : "Find categories and units missing from your business catalogue."}
+        >
+          {checkingMissingLookups ? "Checking catalogue…" : "Map categories & units"}
+        </Button>
+      </div>
+
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
-        <div className="inventory-grid">
+        <div className="inventory-grid inventory-grid-compact">
           <AgGridReact<GridRow>
             theme={gridTheme}
             rowData={gridRows}
             columnDefs={columnDefs}
-            defaultColDef={{ resizable: true, sortable: false, suppressMovable: false, wrapHeaderText: true, autoHeaderHeight: true }}
+            defaultColDef={{ resizable: true, sortable: false, suppressMovable: true, minWidth: 84, wrapHeaderText: true, autoHeaderHeight: true }}
+            alwaysShowHorizontalScroll
+            suppressHorizontalScroll={false}
+            rowHeight={44}
+            headerHeight={42}
+            tooltipShowDelay={350}
             getRowId={(params) => params.data.id}
             singleClickEdit
             stopEditingWhenCellsLoseFocus

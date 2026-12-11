@@ -97,3 +97,44 @@ html.dark .validated-cell { background: #1b2b22 !important; color: #d1fae5 !impo
 .ag-row { border-bottom-color: #f1f5f9 !important; }
 .ag-cell { display: flex; align-items: center; }
 .ag-paging-panel { border-top: 1px solid #e2e8f0 !important; color: #64748b; }
+
+/* Compact inventory tables: keep rows readable while reducing wasted vertical space. */
+.inventory-grid-compact {
+  height: 520px;
+  min-width: 0;
+}
+.inventory-grid-compact .ag-header-cell,
+.inventory-grid-compact .ag-cell {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.inventory-grid-compact .ag-header-cell-text {
+  font-size: 11px;
+  letter-spacing: .01em;
+}
+.inventory-grid-compact .ag-cell {
+  font-size: 12px;
+}
+.inventory-grid-compact .ag-paging-panel {
+  min-height: 38px;
+  font-size: 11px;
+}
+@media (max-width: 768px) {
+  .inventory-grid-compact {
+    height: 480px;
+  }
+}
+
+
+
+
+/* Keep the subtle active-cell focus treatment; AG Grid owns lookup rendering. */
+.inventory-grid-compact .ag-cell-focus,
+.inventory-grid-compact .ag-cell-range-selected,
+.inventory-grid-compact .ag-cell-inline-editing { border:1px solid #a3a3a3 !important; outline:none !important; box-shadow:inset 0 0 0 1px rgba(115,115,115,.12) !important; }
+.inventory-grid-compact .ag-cell-inline-editing { background:#fff !important; border-radius:5px; }
+.inventory-grid-compact .ag-cell-inline-editing .ag-input-field-input,
+.inventory-grid-compact .ag-cell-inline-editing .ag-picker-field-wrapper { min-height:30px; border:1px solid #d4d4d4 !important; border-radius:6px !important; outline:none !important; box-shadow:0 1px 3px rgba(0,0,0,.06) !important; }
+html.dark .inventory-grid-compact .ag-cell-inline-editing { background:#171717 !important; }
+html.dark .inventory-grid-compact .ag-cell-inline-editing .ag-input-field-input,
+html.dark .inventory-grid-compact .ag-cell-inline-editing .ag-picker-field-wrapper { border-color:#525252 !important; background:#171717 !important; color:#f5f5f5 !important; }
