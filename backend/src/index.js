@@ -8,6 +8,7 @@ import categoryRoutes from "./routes/categories.js";
 import unitRoutes from "./routes/units.js";
 import productRoutes from "./routes/products.js";
 import importRoutes from "./routes/imports.js";
+import chatRoutes from "./routes/chat.js";
 
 const app = express();
 
@@ -49,6 +50,7 @@ app.use("/api/categories", categoryRoutes);
 app.use("/api/units", unitRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/imports", importRoutes);
+app.use("/api/chat", chatRoutes);
 
 const port = Number(process.env.PORT ?? 5001);
 const server = app.listen(port, () => {
