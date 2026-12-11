@@ -6,6 +6,7 @@ import { Card } from "./components/ui/card";
 import { useToast } from "./components/ui/toaster";
 import { useAuth } from "./context/AuthContext";
 import { useTheme } from "./context/ThemeContext";
+import { ChatWidget } from "./chatbot";
 
 function App() {
   const [activeTab, setActiveTab] = useState<"import" | "catalog">("import");
@@ -55,7 +56,21 @@ function App() {
     );
   }
 
-  if (!user) return <AuthScreen />;
+  if (!user) {
+    return (
+      <>
+        <AuthScreen />
+        <ChatWidget
+          config={{
+            title: "Inventory assistant",
+            subtitle: "Ask anything",
+            greeting: "Hi! I'm your inventory assistant. How can I help you today?",
+            context: { app: "inventory-management" },
+          }}
+        />
+      </>
+    );
+  }
 
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
@@ -146,6 +161,15 @@ function App() {
           </div>
         </Card>
       </div>
+
+      <ChatWidget
+        config={{
+          title: "Inventory assistant",
+          subtitle: "Ask about products or imports",
+          greeting: `Hi ${user.name.split(/\s+/)[0] || "there"}! I'm your inventory assistant. How can I help you today?`,
+          context: { app: "inventory-management", page: activeTab },
+        }}
+      />
     </main>
   );
 }

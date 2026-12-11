@@ -55,6 +55,15 @@ The import workflow stores uploaded rows in PostgreSQL, validates them on the se
 - Toast feedback for successful and failed actions.
 - Account menu with user information, theme toggle, and logout.
 
+### Chatbot assistant
+- Floating in-app chat widget available on the auth screen and main workspace.
+- Smooth open/close animation (not snappy).
+- Resizable from any edge/corner and draggable by the header; panel size/position is remembered in the browser.
+- Local previous-chat history (stored in browser `localStorage`): switch chats, start a new chat, and delete chats.
+- Interaction indicators: typing/status indicator, in-thread typing dots, send/disabled states, and unread badge when a reply arrives while closed.
+- Theme-aware UI that follows the app's existing light/dark neutral design.
+- Portable module design: frontend widget and backend reply service are separated so the chatbot can be extracted or integrated into another codebase.
+
 ## Technology stack
 
 | Area | Technologies |
@@ -97,6 +106,7 @@ PostgreSQL
 - Authenticated routes resolve the session cookie and attach the trusted user and `tenantId` to the request context.
 - Business data queries are scoped to the authenticated tenant.
 - Import rows are stored in PostgreSQL; the frontend fetches only the requested page.
+- The chatbot widget calls `POST /api/chat`; the route delegates to a small backend chatbot service that currently returns a generic reply (ready to swap for a real AI/provider).
 
 ## Repository structure
 
