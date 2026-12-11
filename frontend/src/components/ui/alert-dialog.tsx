@@ -47,7 +47,6 @@ export function AlertDialog({
       onClick={(event) => {
         if (event.target === dialogRef.current && !busy) onOpenChange(false);
       }}
-      onClose={() => onOpenChange(false)}
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-slate-200 bg-white p-0 text-slate-950 shadow-2xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-[2px] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
     >
       <div className="space-y-2 p-6">

@@ -1,0 +1,216 @@
+# System Architecture
+
+## 1. Overview
+
+The Inventory Management System is a multi-tenant web application for managing product catalogs and importing inventory data from CSV and Excel files.
+
+The application has three main parts:
+
+- **Frontend:** React, TypeScript, and Vite. It provides the authenticated workspace, product catalog, and paginated import review interface.
+- **Backend:** Node.js and Express (JavaScript ES modules). It exposes the API, handles authentication, validates requests, processes uploads, and coordinates database operations.
+- **Database:** PostgreSQL accessed through Prisma. It stores tenant accounts, users, sessions, catalog data, and import staging records.
+
+The frontend communicates with the backend through the API base URL configured by `VITE_TENANT_API_URL`. The backend listens on the port configured by `PORT` (5001 in local development).
+
+## 2. High-Level Architecture
+
+```mermaid
+flowchart TB
+    Browser["Browser"]
+    UI["React application<br/>Auth, Catalog, Import Review"]
+    API["Express API<br/>/api"]
+    Auth["Authentication middleware<br/>Session and tenant context"]
+    Services["API route handlers<br/>Auth, Products, Categories,<br/>Units, Imports"]
+    Prisma["Prisma ORM"]
+    DB[("PostgreSQL")]
+
+    Browser --> UI
+    UI -->|"HTTP requests<br/>credentials: include"| API
+    API --> Auth
+    Auth --> Services
+    Services --> Prisma
+    Prisma --> DB
+```
+
+### Request lifecycle
+
+1. The user interacts with the React application.
+2. Frontend service modules send requests to the Express API. Authenticated requests include browser credentials so the HTTP-only session cookie is sent.
+3. Express applies CORS and trusted-origin checks where required.
+4. Protected routes validate the session and resolve the authenticated user and their `tenantId`.
+5. Route handlers use Prisma to read or modify PostgreSQL records.
+6. The API returns the result; the frontend updates the relevant screen and displays feedback.
+
+## 3. Frontend Structure
+
+The frontend source is under `frontend/src/`.
+
+| Area | Responsibility |
+|---|---|
+| `App.tsx` | Main authenticated workspace and navigation between Import and Product Catalog. |
+| `components/AuthScreen.tsx` | Registration and login interface. |
+| `components/CatalogManagement.tsx` | Product, category, and unit management interface. |
+| `components/ImportReview.tsx` | File upload, paginated row review, editing, validation, and commit interface. |
+| `components/ui/` | Shared interface components, dialogs, alerts, and toast utilities. |
+| `context/AuthContext.tsx` | Current user and authentication state. |
+| `context/ThemeContext.tsx` | Light/dark theme state. |
+| `services/` | Frontend API calls for authentication, catalog resources, and imports. |
+
+The UI uses Tailwind CSS and reusable shadcn-style components. AG Grid is used for the import review table.
+
+The frontend does not hold the complete import dataset. It requests the required page from the API. The active import session ID is kept in browser `localStorage`; saved rows remain in PostgreSQL. Unsaved cell edits are held in React state and are not persisted across a page refresh.
+
+## 4. Backend Structure
+
+The backend source is under `backend/src/`.
+
+| Area | Responsibility |
+|---|---|
+| `index.js` | Creates the Express app, configures middleware, mounts API routes, and starts the server. |
+| `middleware/auth.js` | Handles session authentication and trusted-origin checks. |
+| `routes/auth.js` | Business registration, login, current-user lookup, and logout. |
+| `routes/products.js` | Product catalog API operations. |
+| `routes/categories.js` | Category API operations. |
+| `routes/units.js` | Unit-of-measure API operations. |
+| `routes/imports.js` | Upload, staging, validation, review, editing, and commit operations. |
+| `lib/import-parser.js` | Reads CSV and XLSX data and yields normalized rows. |
+| `lib/prisma.js` | Shared Prisma client. |
+
+The API routes are mounted under `/api`:
+
+- `/api/auth`
+- `/api/products`
+- `/api/categories`
+- `/api/units`
+- `/api/imports`
+
+Health endpoints are available at `/api/health` and `/api/health/database`.
+
+## 5. Authentication and Tenant Isolation
+
+Each business is represented by a `Tenant`. Users belong to a tenant, and business data is associated with that tenant.
+
+### Authentication flow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as React Frontend
+    participant API as Express API
+    participant DB as PostgreSQL
+
+    User->>UI: Register or log in
+    UI->>API: Auth request
+    API->>DB: Create tenant/user or verify credentials
+    API->>DB: Store session token hash
+    API-->>UI: Set HTTP-only session cookie
+    UI->>API: Request protected resource
+    API->>DB: Validate session and expiry
+    API->>API: Resolve user and tenantId
+    API->>DB: Query tenant-scoped records
+    API-->>UI: Return authorized data
+```
+
+The session token is held in an HTTP-only cookie; its hash is stored in the database. Protected requests resolve the authenticated identity on the server. The tenant context must come from this validated session, not from a tenant ID supplied by the browser.
+
+**Tenant isolation rule:** every business-data query and mutation must be scoped to the authenticated `tenantId`. This applies to products, categories, units, import sessions, and staged import rows. New endpoints must preserve this boundary.
+
+## 6. Database Model
+
+The Prisma schema is located at `backend/prisma/schema.prisma`.
+
+| Model | Purpose |
+|---|---|
+| `Tenant` | Business/account boundary. |
+| `User` | User identity and password hash, associated with a tenant. |
+| `AuthSession` | Hashed session token, expiry, user, and tenant relationship. |
+| `Category` | Tenant-specific product category. |
+| `Unit` | Tenant-specific unit of measure. |
+| `Product` | Product catalog data, including SKU, prices, and quantity. |
+| `ImportSession` | Uploaded file metadata, processing state, and summary counters. |
+| `ImportRow` | Individual staged source row, normalized lookup fields, validation errors, and import status. |
+
+The import models separate the uploaded file's processing session from its individual rows. This allows rows to be queried, edited, validated, and committed without sending the complete dataset to the browser.
+
+## 7. Product Import Flow
+
+Import is a staged workflow: uploaded data is not immediately inserted into the product catalog.
+
+```mermaid
+flowchart TD
+    A["User selects CSV or XLSX"] --> B["POST /api/imports"]
+    B --> C["Multer receives file<br/>memory storage, max 50 MB"]
+    C --> D["Parser reads CSV or first XLSX worksheet"]
+    D --> E["Rows normalized and yielded incrementally"]
+    E --> F["Create ImportSession and stage ImportRows<br/>database batches of 500"]
+    F --> G["Import ready for review"]
+    G --> H["Frontend requests one page of rows"]
+    H --> I["User reviews and edits rows"]
+    I --> J["Save edits to staged rows"]
+    J --> K["Run or rerun validation"]
+    K --> L{"Valid rows available?"}
+    L -->|"Yes"| M["Commit valid rows<br/>batches of 100"]
+    L -->|"No"| N["Correct errors and revalidate"]
+    N --> H
+    M --> O["Update row and session statuses"]
+    O --> P["Product catalog"]
+```
+
+### Processing details
+
+1. **Upload:** The authenticated user uploads one CSV or XLSX file. The current upload limit is 50 MB.
+2. **Parse:** Multer uses memory storage. The parser reads CSV data or the first worksheet of an XLSX file and yields normalized rows incrementally.
+3. **Stage:** The backend creates an `ImportSession` and inserts `ImportRow` records in batches of 500.
+4. **Review:** The frontend fetches a page of staged rows at a time. The default page size is 25 and the API caps it at 100.
+5. **Edit and validate:** User edits are saved to the staged records. Validation checks required fields, numeric values, tenant-owned category/unit references, and duplicate SKUs.
+6. **Commit:** Valid rows are committed to `Product` in batches of 100. If a batch fails, individual retries are used to identify row-level failures. Successful rows remain imported; failed rows can be addressed and retried according to their state.
+
+### Important distinction about large files
+
+The browser does not load the entire import into memory for review. Parsing and staging are incremental, but the uploaded file itself is buffered in backend memory by Multer. The 50 MB limit therefore remains an operational constraint and should be considered when deploying or increasing upload limits.
+
+## 8. Environment and Local Communication
+
+The frontend and backend are configured independently.
+
+**Backend — `backend/.env`**
+
+```env
+DATABASE_URL="your_postgresql_connection_string"
+PORT=5001
+CLIENT_URL=http://localhost:5173
+```
+
+**Frontend — `frontend/.env`**
+
+```env
+VITE_TENANT_API_URL=http://localhost:5001/api
+```
+
+- `PORT` controls the Express listening port.
+- `CLIENT_URL` is the allowed frontend origin for credentialed browser requests and must match the frontend origin.
+- `VITE_TENANT_API_URL` is the single frontend base URL for authentication, catalog, and import API calls. It includes the `/api` suffix.
+
+## 9. Key Design Principles
+
+- **Tenant isolation:** business data is accessed within the authenticated tenant context.
+- **Database-backed staging:** imported rows are stored in PostgreSQL, not kept entirely in browser memory.
+- **Paginated review:** the frontend retrieves only the rows needed for the current page.
+- **Incremental processing:** parsing and staging use row iteration and database batches.
+- **Recoverable saved work:** saved staged rows can be loaded again using the active import session ID.
+- **Controlled commits:** valid rows are committed in batches, with failures tracked separately.
+
+## 10. Areas for Continued Review
+
+The following are useful areas for ongoing engineering review as the application evolves:
+
+- Memory and performance behavior for uploads near the 50 MB limit.
+- Consistent tenant scoping and authorization in every route.
+- Session lifecycle, expiry, cookie settings, and deployment CORS configuration.
+- Import consistency, transaction boundaries, and retry behavior.
+- Whether unsaved grid edits should survive a browser refresh.
+- Automated backend and frontend tests (Vitest is not currently configured).
+
+---
+
+For installation steps, environment setup, API details, and development commands, see [README.md](./README.md).
