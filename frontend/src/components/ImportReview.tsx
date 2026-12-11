@@ -156,6 +156,7 @@ export default function ImportReview() {
   const [pageSize] = useState(25);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [showOptionalColumns, setShowOptionalColumns] = useState(false);
   const [status, setStatus] = useState("ALL");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -328,8 +329,10 @@ export default function ImportReview() {
       fieldColumn("sku", "SKU", 112),
       fieldColumn("name", "Product", 155),
       fieldColumn("barcode", "Barcode", 112),
-      fieldColumn("brand", "Brand", 100),
-      fieldColumn("description", "Description", 135),
+      ...(showOptionalColumns ? [
+        fieldColumn("brand", "Brand", 110),
+        fieldColumn("description", "Description", 180),
+      ] : []),
       fieldColumn("category", "Category", 128, {
         cellEditor: "agSelectCellEditor",
         cellEditorParams: { values: ["", ...categories.map((item) => item.name)] },
@@ -368,7 +371,7 @@ export default function ImportReview() {
         cellClass: "text-rose-700 text-xs",
       },
     ];
-  }, [editable, categories, units]);
+  }, [editable, categories, units, showOptionalColumns]);
 
   function handleCellValueChanged(event: CellValueChangedEvent<GridRow>) {
     const field = event.colDef.field as EditableField | undefined;
@@ -825,6 +828,15 @@ export default function ImportReview() {
             onClick={() => void saveChanges()}
           >
             {savingRows ? "Saving…" : `Save changes (${dirtyCount})`}
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={showOptionalColumns}
+            onClick={() => setShowOptionalColumns((visible) => !visible)}
+          >
+            {showOptionalColumns ? "Hide optional columns" : "Show optional columns"}
           </Button>
 
           <Button
