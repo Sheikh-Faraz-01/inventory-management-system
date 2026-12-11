@@ -97,3 +97,30 @@ html.dark .validated-cell { background: #1b2b22 !important; color: #d1fae5 !impo
 .ag-row { border-bottom-color: #f1f5f9 !important; }
 .ag-cell { display: flex; align-items: center; }
 .ag-paging-panel { border-top: 1px solid #e2e8f0 !important; color: #64748b; }
+
+/* Compact inventory tables: keep rows readable while reducing wasted vertical space. */
+.inventory-grid-compact {
+  height: 520px;
+  min-width: 0;
+}
+.inventory-grid-compact .ag-header-cell,
+.inventory-grid-compact .ag-cell {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.inventory-grid-compact .ag-header-cell-text {
+  font-size: 11px;
+  letter-spacing: .01em;
+}
+.inventory-grid-compact .ag-cell {
+  font-size: 12px;
+}
+.inventory-grid-compact .ag-paging-panel {
+  min-height: 38px;
+  font-size: 11px;
+}
+@media (max-width: 768px) {
+  .inventory-grid-compact {
+    height: 480px;
+  }
+}

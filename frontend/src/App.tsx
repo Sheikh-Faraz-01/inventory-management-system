@@ -49,7 +49,7 @@ function App() {
 
   if (isLoading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+      <main className="flex min-h-screen items-center justify-center bg-neutral-50 text-neutral-500 dark:bg-neutral-950 dark:text-neutral-400">
         <p className="text-sm">Checking your session...</p>
       </main>
     );
@@ -60,19 +60,19 @@ function App() {
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
-      <div className="mx-auto w-full max-w-360 px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
-        <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+    <main className="min-h-screen bg-neutral-50 text-neutral-900 transition-colors dark:bg-neutral-950 dark:text-neutral-100">
+      <div className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+        <header className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Inventory workspace</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500 dark:text-neutral-400">Inventory workspace</p>
             </div>
           </div>
 
           <div className="flex items-center justify-between gap-4 sm:justify-end">
             <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Welcome back</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Manage your inventory in one place</p>
+              <p className="text-sm font-medium text-neutral-700 dark:text-neutral-200">Welcome back</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">Manage your inventory in one place</p>
             </div>
 
             <div className="relative" ref={userPopoverRef}>
@@ -119,18 +119,18 @@ function App() {
           </div>
         </header>
 
-        <div className="mb-5">
-          <p className="text-sm text-slate-600 dark:text-slate-400">Import, review, validate, and manage your product inventory.</p>
+        <div className="mb-4">
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">Import, review, validate, and manage your product inventory.</p>
         </div>
 
-        <Card className="overflow-hidden border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-800 sm:px-6">
-            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-              <button onClick={() => setActiveTab("import")} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === "import" ? "bg-white text-slate-950 shadow-sm dark:bg-slate-700 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"}`}>CSV / Excel Import</button>
-              <button onClick={() => setActiveTab("catalog")} className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === "catalog" ? "bg-white text-slate-950 shadow-sm dark:bg-slate-700 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"}`}>Product catalog</button>
+        <Card className="overflow-hidden border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800 sm:px-5">
+            <div className="flex items-center gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800">
+              <button onClick={() => setActiveTab("import")} className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${activeTab === "import" ? "bg-white text-neutral-950 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-neutral-500 hover:bg-white/70 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-700/70 dark:hover:text-neutral-100"}`}>CSV / Excel Import</button>
+              <button onClick={() => setActiveTab("catalog")} className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${activeTab === "catalog" ? "bg-white text-neutral-950 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-neutral-500 hover:bg-white/70 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-700/70 dark:hover:text-neutral-100"}`}>Product catalog</button>
             </div>
           </div>
-          <div className="p-5 sm:p-6 lg:p-7">
+          <div className="p-4 sm:p-5 lg:p-6">
             {activeTab === "catalog" ? <CatalogManagement /> : <ImportReview />}
           </div>
         </Card>
