@@ -124,3 +124,23 @@ html.dark .validated-cell { background: #1b2b22 !important; color: #d1fae5 !impo
     height: 480px;
   }
 }
+
+
+/* Keep import grid dimensions predictable: fixed row/header heights and clipped issue text. */
+.inventory-grid-compact .ag-header-cell,
+.inventory-grid-compact .ag-cell {
+  line-height: 1.35;
+}
+.inventory-grid-compact .ag-cell[col-id="issues"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inventory-grid-compact .ag-cell[col-id="issues"] .ag-cell-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inventory-grid-compact .ag-header-cell-resize::after {
+  max-height: 22px;
+}
