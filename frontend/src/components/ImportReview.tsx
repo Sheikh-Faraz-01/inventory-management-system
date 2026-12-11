@@ -328,24 +328,24 @@ export default function ImportReview() {
       { field: "rowNumber", headerName: "#", width: 58, minWidth: 54, maxWidth: 64, pinned: "left", editable: false },
       fieldColumn("sku", "SKU", 112),
       fieldColumn("name", "Product", 155),
-      fieldColumn("barcode", "Barcode", 112),
       ...(showOptionalColumns ? [
-        fieldColumn("brand", "Brand", 110),
-        fieldColumn("description", "Description", 180),
+        fieldColumn("barcode", "Barcode", 120),
+        fieldColumn("brand", "Brand", 120),
+        fieldColumn("description", "Description", 190),
       ] : []),
-      fieldColumn("category", "Category", 128, {
+      fieldColumn("category", "Category", 132, {
         cellEditor: "agSelectCellEditor",
         cellEditorParams: { values: ["", ...categories.map((item) => item.name)] },
         tooltipValueGetter: (params) => params.data?.fieldErrors?.category?.join("\n") ?? "Choose a category from your business catalogue.",
       }),
-      fieldColumn("unit", "Unit", 92, {
+      fieldColumn("unit", "Unit", 96, {
         cellEditor: "agSelectCellEditor",
         cellEditorParams: { values: ["", ...units.map((item) => item.name)] },
         tooltipValueGetter: (params) => params.data?.fieldErrors?.unit?.join("\n") ?? "Choose a unit from your business catalogue.",
       }),
-      fieldColumn("costPrice", "Cost", 100),
-      fieldColumn("sellingPrice", "Selling", 105),
-      fieldColumn("quantity", "Qty", 78),
+      fieldColumn("costPrice", "Cost", 104),
+      fieldColumn("sellingPrice", "Selling", 112),
+      fieldColumn("quantity", "Qty", 84),
       {
         field: "status",
         headerName: "Status",
@@ -363,11 +363,10 @@ export default function ImportReview() {
       {
         field: "issues",
         headerName: "Validation issues",
-        minWidth: 190,
+        minWidth: 200,
         flex: 1,
         editable: false,
-        wrapText: true,
-        autoHeight: true,
+        tooltipValueGetter: (params) => params.value ?? "",
         cellClass: "text-rose-700 text-xs",
       },
     ];
@@ -875,7 +874,9 @@ export default function ImportReview() {
             theme={gridTheme}
             rowData={gridRows}
             columnDefs={columnDefs}
-            defaultColDef={{ resizable: true, sortable: false, suppressMovable: false, wrapHeaderText: true, autoHeaderHeight: true }}
+            defaultColDef={{ resizable: true, sortable: false, suppressMovable: true, minWidth: 84, wrapHeaderText: true, autoHeaderHeight: true }}
+            rowHeight={44}
+            headerHeight={42}
             tooltipShowDelay={350}
             getRowId={(params) => params.data.id}
             singleClickEdit
