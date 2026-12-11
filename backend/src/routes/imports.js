@@ -170,6 +170,70 @@ function normalizeLookup(value) {
     return value.trim().toLocaleLowerCase();
 }
 
+router.get("/:id/missing-lookups", async (req, res, next) => {
+    const tenantId = res.locals.auth.tenantId;
+    const importId = req.params.id;
+
+    try {
+        const session = await prisma.importSession.findFirst({
+            where: { id: importId, tenantId },
+            select: { id: true, status: true },
+        });
+
+        if (!session) {
+            res.status(404).json({ success: false, message: "Import session not found." });
+            return;
+        }
+
+        if (["PROCESSING", "COMMITTING", "COMMITTED"].includes(session.status)) {
+            res.status(409).json({ success: false, message: "This import cannot scan catalogue options in its current state." });
+            return;
+        }
+
+        const categoryNames = new Map();
+        const unitNames = new Map();
+        let lastRowNumber = 0;
+
+        while (true) {
+            const rows = await prisma.importRow.findMany({
+                where: { tenantId, importId, status: { not: "IMPORTED" }, rowNumber: { gt: lastRowNumber } },
+                orderBy: { rowNumber: "asc" },
+                take: 500,
+                select: { rowNumber: true, data: true },
+            });
+
+            if (!rows.length) break;
+            lastRowNumber = rows[rows.length - 1].rowNumber;
+
+            for (const row of rows) {
+                const categoryName = readValue(row.data, ["category", "categoryname", "productcategory"]);
+                const unitName = readValue(row.data, ["unit", "unitname", "uom"]);
+                if (categoryName) categoryNames.set(normalizeLookup(categoryName), categoryName);
+                if (unitName) unitNames.set(normalizeLookup(unitName), unitName);
+            }
+        }
+
+        const [existingCategories, existingUnits] = await Promise.all([
+            prisma.category.findMany({ where: { tenantId }, select: { name: true } }),
+            prisma.unit.findMany({ where: { tenantId }, select: { name: true } }),
+        ]);
+        const existingCategoryNames = new Set(existingCategories.map((item) => normalizeLookup(item.name)));
+        const existingUnitNames = new Set(existingUnits.map((item) => normalizeLookup(item.name)));
+
+        res.json({
+            success: true,
+            missingCategories: [...categoryNames.entries()]
+                .filter(([normalizedName]) => !existingCategoryNames.has(normalizedName))
+                .map(([, name]) => name),
+            missingUnits: [...unitNames.entries()]
+                .filter(([normalizedName]) => !existingUnitNames.has(normalizedName))
+                .map(([, name]) => name),
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 router.post("/:id/resolve-lookups", async (req, res, next) => {
     const tenantId = res.locals.auth.tenantId;
     const importId = req.params.id;
