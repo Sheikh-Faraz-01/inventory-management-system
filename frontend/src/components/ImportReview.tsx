@@ -863,7 +863,8 @@ export default function ImportReview() {
             theme={gridTheme}
             rowData={gridRows}
             columnDefs={columnDefs}
-            defaultColDef={{ resizable: true, sortable: false, suppressMovable: false, wrapHeaderText: true, autoHeaderHeight: true, tooltipShowDelay: 350 }}
+            defaultColDef={{ resizable: true, sortable: false, suppressMovable: false, wrapHeaderText: true, autoHeaderHeight: true }}
+            tooltipShowDelay={350}
             getRowId={(params) => params.data.id}
             singleClickEdit
             stopEditingWhenCellsLoseFocus
