@@ -6,6 +6,7 @@ import {
   getCategories, getProducts, getUnits, updateCategory, updateProduct, updateUnit,
   type CatalogCategory, type CatalogProduct, type CatalogUnit, type ProductInput,
 } from "../services/catalog";
+import ProductDraftManager from "./ProductDraftManager";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
@@ -320,7 +321,7 @@ export default function CatalogManagement() {
           <h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-950 dark:text-white">Products & settings</h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">Manage your products, categories, and measurement units.</p>
         </div>
-        {section === "products" && <Button onClick={startNewProduct} disabled={!!newProductDraft}>Add product</Button>}
+        {section === "products" && <span className="text-xs text-neutral-500">Products and unfinished drafts</span>}
         {section === "categories" && <Button onClick={() => { setEditingCatalog(null); setCategoryName(""); setShowCategoryDialog(true); }}>Add category</Button>}
         {section === "units" && <Button onClick={() => { setEditingCatalog(null); setUnitName(""); setUnitSymbol(""); setShowUnitDialog(true); }}>Add unit</Button>}
       </div>
