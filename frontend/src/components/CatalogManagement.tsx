@@ -168,18 +168,18 @@ export default function CatalogManagement() {
     const lookupFormatter = (items: { id: string; name: string }[]) =>
       (params: { value: string }) => items.find((item) => item.id === params.value)?.name ?? "";
     return [
-      { field: "sku", headerName: "SKU", minWidth: 120, width: 135, editable: true },
-      { field: "name", headerName: "Product", minWidth: 170, flex: 1, editable: true },
+      { field: "sku", headerName: "SKU *", minWidth: 120, width: 135, editable: true },
+      { field: "name", headerName: "Product *", minWidth: 170, flex: 1, editable: true },
       { field: "barcode", headerName: "Barcode", minWidth: 130, editable: true, valueFormatter: (params) => params.value ?? "" },
-      { field: "categoryId", headerName: "Category", minWidth: 145, editable: true,
+      { field: "categoryId", headerName: "Category *", minWidth: 145, editable: true,
         cellEditor: "agSelectCellEditor", cellEditorParams: { values: categories.map((item) => item.id) },
         valueFormatter: lookupFormatter(categories) },
-      { field: "unitId", headerName: "Unit", minWidth: 120, editable: true,
+      { field: "unitId", headerName: "Unit *", minWidth: 120, editable: true,
         cellEditor: "agSelectCellEditor", cellEditorParams: { values: units.map((item) => item.id) },
         valueFormatter: lookupFormatter(units) },
-      { field: "quantity", headerName: "Stock", minWidth: 105, width: 110, editable: true, cellDataType: "number" },
-      { field: "costPrice", headerName: "Cost price", minWidth: 125, editable: true },
-      { field: "sellingPrice", headerName: "Selling price", minWidth: 135, editable: true },
+      { field: "quantity", headerName: "Stock *", minWidth: 105, width: 110, editable: true, cellDataType: "number" },
+      { field: "costPrice", headerName: "Cost price *", minWidth: 125, editable: true },
+      { field: "sellingPrice", headerName: "Selling price *", minWidth: 135, editable: true },
       { field: "description", headerName: "Description", minWidth: 180, editable: true, valueFormatter: (params) => params.value ?? "" },
       { headerName: "Save status", minWidth: 125, width: 130, editable: false,
         cellRenderer: (params: ICellRendererParams<CatalogProduct>) => {
