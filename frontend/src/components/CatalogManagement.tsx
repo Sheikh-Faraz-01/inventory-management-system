@@ -189,7 +189,6 @@ export default function CatalogManagement() {
           const product = params.data;
           if (!product) return null;
           return <div className="flex h-full items-center gap-1">
-            <Button size="sm" variant="ghost" onClick={() => setSelectedProduct(product)}>Details</Button>
             <Button size="sm" variant="ghost" onClick={() => removeProduct(product.id)}>Delete</Button>
           </div>;
         } },
