@@ -23,6 +23,8 @@ import { MessageList } from "./ui/MessageList";
 import { Sidebar } from "./ui/Sidebar";
 import "./chatbot-theme.css";
 
+import SadaHisabIcon from "../assets/Sada Hisab Logo.png";
+
 type Size = { width: number; height: number };
 type Rect = Size & { x: number; y: number };
 type ResizeDir = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
@@ -652,41 +654,52 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
         </section>
       ) : null}
 
-      <button
-        type="button"
-        aria-label={open ? cfg.labels.close : cfg.title}
-        aria-expanded={open}
-        tabIndex={open ? -1 : 0}
-        onClick={togglePanel}
-        style={launcherStyle}
-        className={`cb-launcher pointer-events-auto fixed z-0 inline-flex size-14 items-center justify-center rounded-full bg-[var(--cb-accent)] text-[var(--cb-accent-fg)] shadow-lg transition-[transform,opacity] duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-ring)] focus-visible:ring-offset-2 active:scale-95 ${
+    <button
+      type="button"
+      aria-label={open ? cfg.labels.close : cfg.title}
+      aria-expanded={open}
+      tabIndex={open ? -1 : 0}
+      onClick={togglePanel}
+      style={launcherStyle}
+      className={`cb-launcher pointer-events-auto fixed z-0 inline-flex size-14 items-center justify-center rounded-full bg-[#282828] text-white shadow-lg transition-[transform,opacity,background-color,color] duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-ring)] focus-visible:ring-offset-2 active:scale-95 dark:bg-[#F5F5F5] dark:text-[#1B1B1B] ${
+        open
+          ? "pointer-events-none translate-y-2 scale-75 opacity-0"
+          : "translate-y-0 scale-100 opacity-100"
+      }`}
+    >
+      <span
+        className={`absolute transition-all duration-200 ${
           open
-            ? "pointer-events-none translate-y-2 scale-75 opacity-0"
-            : "translate-y-0 scale-100 opacity-100"
+            ? "rotate-90 scale-90 opacity-0"
+            : "rotate-0 scale-100 opacity-100"
         }`}
+        aria-hidden="true"
       >
-        <span
-          className={`absolute transition-all duration-200 ${
-            open ? "rotate-90 scale-90 opacity-0" : "rotate-0 scale-100 opacity-100"
-          }`}
-          aria-hidden="true"
-        >
-          <Icon name="chat" className="size-6" />
+        <img
+          src={SadaHisabIcon}
+          alt=""
+          className="size-10"
+        />
+      </span>
+
+      <span
+        className={`absolute transition-all duration-200 ${
+          open
+            ? "rotate-0 scale-100 opacity-100"
+            : "-rotate-90 scale-90 opacity-0"
+        }`}
+        aria-hidden="true"
+      >
+        <Icon name="close" className="size-6" />
+      </span>
+
+      {!open && chat.unread > 0 ? (
+        <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white shadow-sm">
+          {chat.unread > 9 ? "9+" : chat.unread}
         </span>
-        <span
-          className={`absolute transition-all duration-200 ${
-            open ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-90 opacity-0"
-          }`}
-          aria-hidden="true"
-        >
-          <Icon name="close" className="size-6" />
-        </span>
-        {!open && chat.unread > 0 ? (
-          <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white shadow-sm">
-            {chat.unread > 9 ? "9+" : chat.unread}
-          </span>
-        ) : null}
-      </button>
+      ) : null}
+    </button>
+
     </div>
   );
 }
