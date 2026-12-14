@@ -37,6 +37,7 @@ export default function CatalogManagement() {
   const [categories, setCategories] = useState<CatalogCategory[]>([]);
   const [units, setUnits] = useState<CatalogUnit[]>([]);
   const [products, setProducts] = useState<CatalogProduct[]>([]);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -58,7 +59,7 @@ export default function CatalogManagement() {
   const [unitName, setUnitName] = useState("");
   const [unitSymbol, setUnitSymbol] = useState("");
   const [editingCatalog, setEditingCatalog] = useState<{ id: string; kind: "category" | "unit"; name: string; symbol: string } | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<{ kind: "product" | "category" | "unit"; id: string } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ kind: "product" | "category" | "unit"; id: string; ids?: string[] } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const { toast } = useToast();
 
@@ -184,14 +185,6 @@ export default function CatalogManagement() {
           if (state === "error") return <span className="text-xs font-medium text-red-600 dark:text-red-400">Save failed · edit to retry</span>;
           return <span className="text-xs text-emerald-700 dark:text-emerald-400">Saved</span>;
         } },
-      { headerName: "Actions", minWidth: 150, width: 155, pinned: "right", editable: false,
-        cellRenderer: (params: ICellRendererParams<CatalogProduct>) => {
-          const product = params.data;
-          if (!product) return null;
-          return <div className="flex h-full items-center gap-1">
-            <Button size="sm" variant="ghost" onClick={() => removeProduct(product.id)}>Delete</Button>
-          </div>;
-        } },
     ];
   }, [categories, units, productSaveState]);
 
@@ -258,14 +251,27 @@ export default function CatalogManagement() {
     setPendingDelete({ kind: "product", id });
   }
 
+  function removeSelectedProducts() {
+    if (!selectedProductIds.length) return;
+    setPendingDelete({ kind: "product", id: "", ids: selectedProductIds });
+  }
+
   async function confirmDelete() {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
       if (pendingDelete.kind === "product") {
-        await deleteProduct(pendingDelete.id);
+        const ids = pendingDelete.ids ?? [pendingDelete.id];
+        const results = await Promise.allSettled(ids.map((id) => deleteProduct(id)));
+        const deletedCount = results.filter((result) => result.status === "fulfilled").length;
+        const failedCount = results.length - deletedCount;
+        setSelectedProductIds([]);
         await loadProducts();
-        toast({ title: "Product deleted", variant: "success" });
+        if (failedCount) {
+          toast({ title: `${deletedCount} deleted, ${failedCount} failed`, description: "Some selected products could not be deleted.", variant: "error" });
+        } else {
+          toast({ title: deletedCount === 1 ? "Product deleted" : `${deletedCount} products deleted`, variant: "success" });
+        }
       } else {
         if (pendingDelete.kind === "category") await deleteCategory(pendingDelete.id);
         else await deleteUnit(pendingDelete.id);
@@ -301,7 +307,15 @@ export default function CatalogManagement() {
       {section === "products" && <>
         <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <Input className="sm:max-w-sm" placeholder="Search by SKU, barcode, or product name..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
-          <Badge variant="muted">{total.toLocaleString()} products</Badge>
+          <div className="flex items-center gap-2">
+            {selectedProductIds.length > 0 && (
+              <>
+                <span className="text-xs text-neutral-500">{selectedProductIds.length} selected</span>
+                <Button size="sm" variant="destructive" onClick={removeSelectedProducts}>Delete selected</Button>
+              </>
+            )}
+            <Badge variant="muted">{total.toLocaleString()} products</Badge>
+          </div>
         </div>
 
         <Dialog open={selectedProduct !== null} onOpenChange={(open) => { if (!open) setSelectedProduct(null); }} title="Product details" description="Complete product information, including fields kept out of the compact catalogue table.">
@@ -373,6 +387,8 @@ export default function CatalogManagement() {
                 singleClickEdit
                 stopEditingWhenCellsLoseFocus
                 onCellValueChanged={handleProductCellChanged}
+                rowSelection={{ mode: "multiRow", checkboxes: true, headerCheckbox: true, enableClickSelection: false }}
+                onSelectionChanged={(event) => setSelectedProductIds(event.api.getSelectedRows().map((product) => product.id))}
                 alwaysShowHorizontalScroll
                 suppressHorizontalScroll={false}
                 overlayNoRowsTemplate={search ? "No matching products." : "Your catalogue is empty. Add your first product to get started."}
@@ -439,10 +455,12 @@ export default function CatalogManagement() {
       <AlertDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => { if (!open && !deleting) setPendingDelete(null); }}
-        title={pendingDelete?.kind === "product" ? "Delete this product?" : `Delete this ${pendingDelete?.kind ?? "item"}?`}
+        title={pendingDelete?.kind === "product" ? (pendingDelete.ids?.length ? `Delete ${pendingDelete.ids.length} selected products?` : "Delete this product?") : `Delete this ${pendingDelete?.kind ?? "item"}?`}
         description={
           pendingDelete?.kind === "product"
-            ? "This product will be permanently removed from your catalogue. This action cannot be undone."
+            ? pendingDelete.ids?.length
+              ? `${pendingDelete.ids.length} selected products will be permanently removed from your catalogue. This action cannot be undone.`
+              : "This product will be permanently removed from your catalogue. This action cannot be undone."
             : "This item may be referenced by existing products. If it is in use, the server may prevent deletion."
         }
         cancelText="Keep it"
