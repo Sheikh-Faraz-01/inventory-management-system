@@ -116,4 +116,4 @@ The chatbot supports Google Gemini through the backend provider adapter.
 4. Keep the key only in `backend/.env`; never put it in frontend variables or commit it.
 5. Restart the backend after changing environment variables.
 
-The default model is `gemini-2.5-flash`. Override it with `GEMINI_MODEL`; optionally set `CHAT_MODELS` to a comma-separated allowlist for the model selector. Streaming, conversation history, text attachments, and supported image attachments are handled by the existing chat transport.
+The default model is `gemini-3.5-flash-lite`. Override it with `GEMINI_MODEL`; optionally set `CHAT_MODELS` to a comma-separated allowlist for the model selector. Streaming, conversation history, text attachments, and supported image attachments are handled by the existing chat transport.
