@@ -18,10 +18,7 @@ import { useTheme } from "../context/ThemeContext";
 ModuleRegistry.registerModules([AllCommunityModule]);
 
 type Section = "products" | "categories" | "units";
-const emptyProduct: ProductInput = {
-  sku: "", barcode: "", name: "", description: "", categoryId: "", unitId: "",
-  costPrice: "", sellingPrice: "", quantity: 0,
-};
+
 
 export default function CatalogManagement() {
   const { theme } = useTheme();
@@ -199,18 +196,6 @@ export default function CatalogManagement() {
         ) : null },
     ];
   }, [categories, units, productSaveState, creatingProduct]);
-
-  const startNewProduct = () => {
-    if (newProductDraft) return;
-    if (!categories.length || !units.length) {
-      toast({ title: "Set up your catalogue first", description: "Add at least one category and one unit before creating a product.", variant: "error" });
-      return;
-    }
-    setSearch("");
-    setPage(1);
-    setSelectedProductIds([]);
-    setNewProductDraft({ ...emptyProduct, categoryId: categories[0].id, unitId: units[0].id });
-  };
 
   const cancelNewProduct = () => {
     if (!creatingProduct) setNewProductDraft(null);
