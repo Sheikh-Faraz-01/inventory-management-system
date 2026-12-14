@@ -17,12 +17,13 @@ import { useChat } from "./useChat";
 import type { ChatAttachmentInput, ChatStorage, ChatWidgetProps } from "./types";
 import { copyText, revokeAttachmentPreview } from "./utils";
 import { Composer } from "./ui/Composer";
-import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { Header } from "./ui/Header";
 import { Icon } from "./ui/Icons";
 import { MessageList } from "./ui/MessageList";
 import { Sidebar } from "./ui/Sidebar";
 import "./chatbot-theme.css";
+
+import SadaHisabIcon from "../assets/Sada Hisab Logo.png";
 
 type Size = { width: number; height: number };
 type Rect = Size & { x: number; y: number };
@@ -146,7 +147,6 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [attachments, setAttachments] = useState<ChatAttachmentInput[]>([]);
-  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [dragActive, setDragActive] = useState(false);
 
   const chat = useChat(cfg, { isOpen: open });
@@ -184,7 +184,6 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
     if (animTimer.current) window.clearTimeout(animTimer.current);
     setOpen(false);
     setVisible(false);
-    setConfirmDeleteAll(false);
     animTimer.current = window.setTimeout(() => setRenderPanel(false), ANIM_MS);
   }, []);
 
@@ -217,7 +216,6 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (confirmDeleteAll) return;
       if (!isWide && sidebarOpen) {
         setSidebarOpen(false);
         return;
@@ -230,7 +228,7 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [closePanel, confirmDeleteAll, fullscreen, isWide, open, sidebarOpen]);
+  }, [closePanel, fullscreen, isWide, open, sidebarOpen]);
 
   useEffect(() => {
     return () => {
@@ -523,8 +521,6 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
             : null}
 
           <Header
-            title={cfg.title}
-            subtitle={cfg.subtitle}
             labels={cfg.labels}
             isSending={chat.isSending}
             sidebarOpen={sidebarOpen}
@@ -550,9 +546,15 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
             </div>
           ) : null}
 
-          <div className="relative flex min-h-0 flex-1 overflow-hidden">
+          <div className="relative min-h-0 flex-1 overflow-hidden">
             {sidebarOpen ? (
-              isWide ? (
+              <div className="absolute inset-0 z-30">
+                <button
+                  type="button"
+                  className="cb-fade-in absolute inset-0 h-full w-full cursor-default bg-[var(--cb-scrim)]"
+                  aria-label={cfg.labels.cancel}
+                  onClick={() => setSidebarOpen(false)}
+                />
                 <Sidebar
                   threads={chat.threads}
                   activeId={chat.activeId}
@@ -560,46 +562,22 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
                   search={search}
                   onSearchChange={setSearch}
                   onNewChat={handleNewChat}
-                  onOpenThread={chat.openThread}
+                  onOpenThread={(id) => {
+                    chat.openThread(id);
+                    setSidebarOpen(false);
+                  }}
                   onRenameThread={chat.renameThread}
                   onPinThread={chat.pinThread}
                   onDuplicateThread={chat.duplicateThread}
                   onDeleteThread={chat.deleteThread}
-                  onExport={chat.exportActiveChat}
-                  onRequestDeleteAll={() => setConfirmDeleteAll(true)}
-                  className="cb-fade-in w-[280px] shrink-0 border-r border-[var(--cb-border)]"
+                  className={`cb-slide-in-left absolute inset-y-0 left-0 z-10 border-r border-[var(--cb-border)] shadow-2xl ${
+                    isWide ? "w-[280px]" : "w-[85%] max-w-[300px]"
+                  }`}
                 />
-              ) : (
-                <>
-                  <div
-                    className="cb-fade-in absolute inset-0 z-20 bg-[var(--cb-scrim)]"
-                    aria-hidden="true"
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                  <Sidebar
-                    threads={chat.threads}
-                    activeId={chat.activeId}
-                    labels={cfg.labels}
-                    search={search}
-                    onSearchChange={setSearch}
-                    onNewChat={handleNewChat}
-                    onOpenThread={(id) => {
-                      chat.openThread(id);
-                      setSidebarOpen(false);
-                    }}
-                    onRenameThread={chat.renameThread}
-                    onPinThread={chat.pinThread}
-                    onDuplicateThread={chat.duplicateThread}
-                    onDeleteThread={chat.deleteThread}
-                    onExport={chat.exportActiveChat}
-                    onRequestDeleteAll={() => setConfirmDeleteAll(true)}
-                    className="cb-slide-in-left absolute inset-y-0 left-0 z-30 w-[85%] max-w-[300px] border-r border-[var(--cb-border)] shadow-2xl"
-                  />
-                </>
-              )
+              </div>
             ) : null}
 
-            <div className="relative flex min-w-0 flex-1 flex-col">
+            <div className="relative z-0 flex h-full min-w-0 flex-col">
               <MessageList
                 messages={chat.messages}
                 isSending={chat.isSending}
@@ -657,57 +635,55 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
             </div>
           ) : null}
 
-          <ConfirmDialog
-            open={confirmDeleteAll}
-            title={cfg.labels.deleteAllTitle}
-            description={cfg.labels.deleteAllDescription}
-            confirmLabel={cfg.labels.deleteAll}
-            cancelLabel={cfg.labels.cancel}
-            destructive
-            onConfirm={() => {
-              chat.deleteAllThreads();
-              setConfirmDeleteAll(false);
-            }}
-            onCancel={() => setConfirmDeleteAll(false)}
-          />
         </section>
       ) : null}
 
-      <button
-        type="button"
-        aria-label={open ? cfg.labels.close : cfg.title}
-        aria-expanded={open}
-        tabIndex={open ? -1 : 0}
-        onClick={togglePanel}
-        style={launcherStyle}
-        className={`cb-launcher pointer-events-auto fixed z-0 inline-flex size-14 items-center justify-center rounded-full bg-[var(--cb-accent)] text-[var(--cb-accent-fg)] shadow-lg transition-[transform,opacity] duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-ring)] focus-visible:ring-offset-2 active:scale-95 ${
+    <button
+      type="button"
+      aria-label={open ? cfg.labels.close : cfg.title}
+      aria-expanded={open}
+      tabIndex={open ? -1 : 0}
+      onClick={togglePanel}
+      style={launcherStyle}
+      className={`cb-launcher pointer-events-auto fixed z-0 inline-flex size-14 items-center justify-center rounded-full bg-[#282828] text-white shadow-lg transition-[transform,opacity,background-color,color] duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-ring)] focus-visible:ring-offset-2 active:scale-95 dark:bg-[#F5F5F5] dark:text-[#1B1B1B] ${
+        open
+          ? "pointer-events-none translate-y-2 scale-75 opacity-0"
+          : "translate-y-0 scale-100 opacity-100"
+      }`}
+    >
+      <span
+        className={`absolute transition-all duration-200 ${
           open
-            ? "pointer-events-none translate-y-2 scale-75 opacity-0"
-            : "translate-y-0 scale-100 opacity-100"
+            ? "rotate-90 scale-90 opacity-0"
+            : "rotate-0 scale-100 opacity-100"
         }`}
+        aria-hidden="true"
       >
-        <span
-          className={`absolute transition-all duration-200 ${
-            open ? "rotate-90 scale-90 opacity-0" : "rotate-0 scale-100 opacity-100"
-          }`}
-          aria-hidden="true"
-        >
-          <Icon name="chat" className="size-6" />
+        <img
+          src={SadaHisabIcon}
+          alt=""
+          className="size-10"
+        />
+      </span>
+
+      <span
+        className={`absolute transition-all duration-200 ${
+          open
+            ? "rotate-0 scale-100 opacity-100"
+            : "-rotate-90 scale-90 opacity-0"
+        }`}
+        aria-hidden="true"
+      >
+        <Icon name="close" className="size-6" />
+      </span>
+
+      {!open && chat.unread > 0 ? (
+        <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white shadow-sm">
+          {chat.unread > 9 ? "9+" : chat.unread}
         </span>
-        <span
-          className={`absolute transition-all duration-200 ${
-            open ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-90 opacity-0"
-          }`}
-          aria-hidden="true"
-        >
-          <Icon name="close" className="size-6" />
-        </span>
-        {!open && chat.unread > 0 ? (
-          <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white shadow-sm">
-            {chat.unread > 9 ? "9+" : chat.unread}
-          </span>
-        ) : null}
-      </button>
+      ) : null}
+    </button>
+
     </div>
   );
 }

@@ -15,8 +15,6 @@ type SidebarProps = {
   onPinThread: (id: string) => void;
   onDuplicateThread: (id: string) => void;
   onDeleteThread: (id: string) => void;
-  onExport: () => void;
-  onRequestDeleteAll: () => void;
   className?: string;
 };
 
@@ -41,8 +39,6 @@ export function Sidebar({
   onPinThread,
   onDuplicateThread,
   onDeleteThread,
-  onExport,
-  onRequestDeleteAll,
   className = "",
 }: SidebarProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -136,19 +132,17 @@ export function Sidebar({
       className={`relative flex h-full min-h-0 flex-col bg-[var(--cb-bg-elevated)] ${className}`}
       aria-label={labels.chatHistory}
     >
-      <div className="space-y-1 border-b border-[var(--cb-border)] p-2">
+      <div className="space-y-1 border-b border-[var(--cb-border)] px-3 py-3">
         <button
           type="button"
           onClick={onNewChat}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[13px] font-medium text-[var(--cb-fg)] transition-colors hover:bg-[var(--cb-hover)]"
+          className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[13px] font-medium text-[var(--cb-fg)] transition-colors hover:bg-[var(--cb-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-ring)]"
         >
-          <span className="inline-flex size-6 items-center justify-center rounded-md text-[var(--cb-muted-strong)]">
-            <Icon name="plus" className="size-4" />
-          </span>
-          {labels.newChat}
+          <Icon name="plus" className="size-[18px] shrink-0 text-[var(--cb-icons)]" />
+          <span>{labels.newChat}</span>
         </button>
-        <label className="flex items-center gap-2 rounded-lg bg-[var(--cb-surface)] px-2.5 py-1.5 transition-colors focus-within:bg-[var(--cb-surface-strong)]">
-          <Icon name="search" className="size-3.5 shrink-0 text-[var(--cb-muted)]" />
+        <label className="flex h-10 items-center gap-3 rounded-lg px-3 transition-colors hover:bg-[var(--cb-hover)] focus-within:bg-[var(--cb-hover)]">
+          <Icon name="search" className="size-[17px] shrink-0 text-[var(--cb-icons)]" />
           <span className="sr-only">{labels.searchChats}</span>
           <input
             value={search}
@@ -157,7 +151,7 @@ export function Sidebar({
               onSearchChange(event.target.value);
             }}
             placeholder={labels.searchChats}
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--cb-fg)] outline-none placeholder:text-[var(--cb-muted)]"
+            className="cb-control min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-[var(--cb-fg)] outline-none placeholder:text-[var(--cb-muted)] focus:ring-0"
           />
           {search ? (
             <button
@@ -166,28 +160,28 @@ export function Sidebar({
                 setMenu(null);
                 onSearchChange("");
               }}
-              className="inline-flex size-4 items-center justify-center rounded text-[var(--cb-muted)] hover:text-[var(--cb-fg)]"
+              className="inline-flex size-6 items-center justify-center rounded-md text-[var(--cb-muted)] transition hover:bg-[var(--cb-hover)] hover:text-[var(--cb-fg)]"
               aria-label={labels.cancel}
             >
-              <Icon name="close" className="size-3" />
+              <Icon name="close" className="size-3.5" />
             </button>
           ) : null}
         </label>
       </div>
 
       <div
-        className="cb-scroll min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5"
+        className="cb-scroll min-h-0 flex-1 overflow-y-auto px-2 py-2"
         onScroll={() => setMenu(null)}
       >
         {groups.length === 0 ? (
           <p className="px-2 py-4 text-xs text-[var(--cb-muted)]">{labels.noChats}</p>
         ) : (
           groups.map((group) => (
-            <section key={group.label} className="mb-1 last:mb-0">
-              <p className="px-2 pb-1 pt-3 text-[11px] font-medium text-[var(--cb-muted)]">
+            <section key={group.label} className="mb-2 last:mb-0">
+              <p className="px-2 pb-1.5 pt-4 text-[10px] font-semibold uppercase tracking-wider text-[var(--cb-muted)]">
                 {group.label}
               </p>
-              <div className="space-y-px">
+              <div className="space-y-0.5">
                 {group.threads.map((thread) => {
                   const active = thread.id === activeId;
                   const menuOpen = menu?.id === thread.id;
@@ -195,7 +189,7 @@ export function Sidebar({
                     <div
                       key={thread.id}
                       data-thread-menu
-                      className={`group relative rounded-lg transition-colors ${
+                      className={`group relative rounded-xl transition-colors ${
                         active
                           ? "bg-[var(--cb-surface-strong)]"
                           : "hover:bg-[var(--cb-hover)]"
@@ -208,7 +202,7 @@ export function Sidebar({
                             onOpenThread(thread.id);
                             setMenu(null);
                           }}
-                          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left"
+                          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--cb-ring)]"
                           title={thread.title}
                         >
                           {thread.pinned ? (
@@ -278,31 +272,12 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="flex items-center gap-1 border-t border-[var(--cb-border)] p-1.5">
-        <button
-          type="button"
-          onClick={onExport}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-medium text-[var(--cb-muted-strong)] transition-colors hover:bg-[var(--cb-hover)] hover:text-[var(--cb-fg)]"
-        >
-          <Icon name="download" className="size-3.5" />
-          {labels.export}
-        </button>
-        <button
-          type="button"
-          onClick={onRequestDeleteAll}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-medium text-[var(--cb-danger)] transition-colors hover:bg-[var(--cb-danger-soft)]"
-        >
-          <Icon name="trash" className="size-3.5" />
-          {labels.clearAll}
-        </button>
-      </div>
-
       {menu && menuThread ? (
         <div
           role="menu"
           data-thread-menu
           style={{ top: menu.top, left: menu.left, width: MENU_WIDTH }}
-          className="absolute z-40 overflow-hidden rounded-lg border border-[var(--cb-border)] bg-[var(--cb-bg)] py-1 shadow-xl"
+          className="absolute z-40 overflow-hidden rounded-xl border border-[var(--cb-border)] bg-[var(--cb-bg)] py-1.5 shadow-xl"
         >
           <button
             type="button"

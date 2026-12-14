@@ -57,7 +57,7 @@ export function MessageList({
         onScroll={onScroll}
         className="cb-scroll h-full overflow-y-auto overscroll-contain"
       >
-        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-3 py-4 sm:px-5 sm:py-6">
+        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-4 py-5 sm:px-6 sm:py-7">
           {messages.length === 0 ? (
             <Welcome
               labels={labels}
@@ -65,7 +65,7 @@ export function MessageList({
               onSelectSuggestion={onSelectSuggestion}
             />
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-7">
               {messages.map((message) => (
                 <MessageItem
                   key={message.id}
