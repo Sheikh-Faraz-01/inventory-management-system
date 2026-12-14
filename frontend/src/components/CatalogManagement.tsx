@@ -42,9 +42,11 @@ const fieldIsInvalid = (field: keyof ProductInput, value: unknown) => {
   if (field === "costPrice" || field === "sellingPrice") return !validMoney(value);
   return !String(value ?? "").trim();
 };
-const draftIsInvalid = (row: DraftGridRow) =>
+const draftIsInvalid = (row: DraftGridRow, categories: CatalogCategory[], units: CatalogUnit[]) =>
   (["sku", "name", "categoryId", "unitId", "costPrice", "sellingPrice", "quantity"] as (keyof ProductInput)[])
-    .some((field) => fieldIsInvalid(field, row[field]));
+    .some((field) => fieldIsInvalid(field, row[field])) ||
+  !categories.some((category) => category.id === row.categoryId) ||
+  !units.some((unit) => unit.id === row.unitId);
 
 
 export default function CatalogManagement() {
@@ -301,8 +303,8 @@ export default function CatalogManagement() {
       { headerName: "#", width: 64, minWidth: 64, maxWidth: 64, sortable: false, pinned: "left",
         cellRenderer: (params: ICellRendererParams<ProductGridRow>) => {
           if (!params.data) return null;
-          if (params.data.rowType === "draft" && draftIsInvalid(params.data)) {
-            return <span title="This draft has missing or invalid required fields" className="inline-flex items-center justify-center text-red-600 dark:text-red-400"><span aria-hidden="true" className="text-base font-bold">!</span></span>;
+          if (params.data.rowType === "draft" && draftIsInvalid(params.data, categories, units)) {
+            return <span title="This draft has missing or invalid required fields" aria-label="Draft has errors" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-red-600 text-[10px] font-bold leading-none text-red-600 dark:border-red-400 dark:text-red-400">!</span>;
           }
           return <span className="text-xs text-neutral-500">{params.node.rowIndex === null ? "" : params.node.rowIndex + 1}</span>;
         } },
@@ -313,18 +315,18 @@ export default function CatalogManagement() {
           const state = draftSaveState[params.data.id];
           return <span className="text-xs font-medium text-amber-700 dark:text-amber-400">{state === "saving" ? "Draft · Saving" : state === "error" ? "Draft · Error" : "Draft"}</span>;
         } },
-      { field: "sku", headerName: "SKU *", minWidth: 120, width: 135, editable: true, cellClassRules: invalid("sku") },
-      { field: "name", headerName: "Product *", minWidth: 170, flex: 1, editable: true, cellClassRules: invalid("name") },
+      { field: "sku", headerName: "SKU *", minWidth: 120, width: 135, editable: true, valueFormatter: (params) => params.value || (params.data?.rowType === "draft" ? "Required" : ""), cellClassRules: invalid("sku") },
+      { field: "name", headerName: "Product *", minWidth: 170, flex: 1, editable: true, valueFormatter: (params) => params.value || (params.data?.rowType === "draft" ? "Required" : ""), cellClassRules: invalid("name") },
       { field: "barcode", headerName: "Barcode", minWidth: 130, editable: true, valueFormatter: (params) => params.value ?? "" },
       { field: "categoryId", headerName: "Category *", minWidth: 145, editable: true,
         cellEditor: "agSelectCellEditor", cellEditorParams: { values: categories.map((item) => item.id) },
-        valueFormatter: lookupFormatter(categories), cellClassRules: invalid("categoryId") },
+        valueFormatter: (params) => lookupFormatter(categories)(params) || (params.data?.rowType === "draft" ? "Select category" : ""), cellClassRules: invalid("categoryId") },
       { field: "unitId", headerName: "Unit *", minWidth: 120, editable: true,
         cellEditor: "agSelectCellEditor", cellEditorParams: { values: units.map((item) => item.id) },
-        valueFormatter: lookupFormatter(units), cellClassRules: invalid("unitId") },
-      { field: "quantity", headerName: "Stock *", minWidth: 105, width: 110, editable: true, cellDataType: "number", cellClassRules: invalid("quantity") },
-      { field: "costPrice", headerName: "Cost price *", minWidth: 125, editable: true, cellClassRules: invalid("costPrice") },
-      { field: "sellingPrice", headerName: "Selling price *", minWidth: 135, editable: true, cellClassRules: invalid("sellingPrice") },
+        valueFormatter: (params) => lookupFormatter(units)(params) || (params.data?.rowType === "draft" ? "Select unit" : ""), cellClassRules: invalid("unitId") },
+      { field: "quantity", headerName: "Stock *", minWidth: 105, width: 110, editable: true, cellDataType: "number", valueFormatter: (params) => params.value == null ? (params.data?.rowType === "draft" ? "Required" : "") : String(params.value), cellClassRules: invalid("quantity") },
+      { field: "costPrice", headerName: "Cost price *", minWidth: 125, editable: true, valueFormatter: (params) => params.value || (params.data?.rowType === "draft" ? "Required" : ""), cellClassRules: invalid("costPrice") },
+      { field: "sellingPrice", headerName: "Selling price *", minWidth: 135, editable: true, valueFormatter: (params) => params.value || (params.data?.rowType === "draft" ? "Required" : ""), cellClassRules: invalid("sellingPrice") },
       { field: "description", headerName: "Description", minWidth: 180, editable: true, valueFormatter: (params) => params.value ?? "" },
       { headerName: "Save status", minWidth: 125, width: 130, editable: false,
         cellRenderer: (params: ICellRendererParams<ProductGridRow>) => {
