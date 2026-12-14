@@ -343,7 +343,7 @@ function createOpenAIProvider(settings) {
 
 function readGeminiSettings() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   const systemPrompt = process.env.CHAT_SYSTEM_PROMPT?.trim() || DEFAULT_SYSTEM_PROMPT;
   const configuredModels = (process.env.CHAT_MODELS || "").split(",").map((item) => item.trim()).filter(Boolean);
   const modelIds = configuredModels.length ? configuredModels : [model];
