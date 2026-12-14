@@ -5,8 +5,104 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireTrustedOrigin } from "../middleware/auth.js";
 import { readImportRows } from "../lib/import-parser.js";
+import {
+    buildRowValidation,
+    extractRowValues,
+    normalizeLookup,
+    readValue,
+} from "../lib/import-validation.js";
 
 const router = Router();
+
+const SESSION_SUMMARY_SELECT = {
+    id: true,
+    fileName: true,
+    status: true,
+    totalRows: true,
+    validRows: true,
+    invalidRows: true,
+    duplicateRows: true,
+    importedRows: true,
+    failedRows: true,
+    createdAt: true,
+};
+
+const ROW_SELECT = {
+    id: true,
+    rowNumber: true,
+    sku: true,
+    barcode: true,
+    name: true,
+    data: true,
+    fieldErrors: true,
+    status: true,
+};
+
+// Recomputes session counters from row statuses so every endpoint reports the
+// same numbers. Counts are mutually exclusive: a duplicate row is counted only
+// as a duplicate, not also as invalid.
+async function summarizeImport(tx, tenantId, importId) {
+    const grouped = await tx.importRow.groupBy({
+        by: ["status"],
+        where: { tenantId, importId },
+        _count: true,
+    });
+
+    const counts = { VALID: 0, INVALID: 0, DUPLICATE: 0, IMPORTED: 0, FAILED: 0, PENDING: 0 };
+    for (const item of grouped) {
+        counts[item.status] = Number(item._count ?? 0);
+    }
+
+    return {
+        validRows: counts.VALID,
+        invalidRows: counts.INVALID,
+        duplicateRows: counts.DUPLICATE,
+        importedRows: counts.IMPORTED,
+        failedRows: counts.FAILED,
+    };
+}
+
+async function loadLookupMaps(tx, tenantId) {
+    const [categories, units] = await Promise.all([
+        tx.category.findMany({ where: { tenantId }, select: { id: true, name: true } }),
+        tx.unit.findMany({ where: { tenantId }, select: { id: true, name: true } }),
+    ]);
+
+    return {
+        categoryMap: new Map(categories.map((item) => [normalizeLookup(item.name), item.id])),
+        unitMap: new Map(units.map((item) => [normalizeLookup(item.name), item.id])),
+    };
+}
+
+async function countDuplicateSkus(tx, tenantId, importId, skus) {
+    if (!skus.length) return new Map();
+
+    const rows = await tx.$queryRaw`
+        SELECT LOWER(BTRIM("sku")) AS "sku", COUNT(*)::int AS "count"
+        FROM "ImportRow"
+        WHERE "tenantId" = ${tenantId}
+        AND "importId" = ${importId}
+        AND "sku" IS NOT NULL
+        AND BTRIM("sku") <> ''
+        AND LOWER(BTRIM("sku")) IN (${Prisma.join(skus)})
+        GROUP BY 1
+    `;
+
+    return new Map(rows.map((item) => [item.sku, Number(item.count)]));
+}
+
+async function findExistingProductSkus(tx, tenantId, skus) {
+    if (!skus.length) return new Set();
+
+    const rows = await tx.$queryRaw`
+        SELECT LOWER(BTRIM("sku")) AS "sku"
+        FROM "Product"
+        WHERE "tenantId" = ${tenantId}
+        AND LOWER(BTRIM("sku")) IN (${Prisma.join(skus)})
+    `;
+
+    return new Set(rows.map((item) => item.sku));
+}
 
 const upload = multer({
     storage: multer.memoryStorage(),
@@ -149,26 +245,6 @@ router.post("/", upload.single("file"), async (req, res, next) => {
         next(error);
     }
 });
-
-const headerKey = (value) => value.trim().toLowerCase().replace(/[\s_-]+/g, "").replace(/[^a-z0-9]/g, "");
-
-function readValue(data, aliases) {
-    const keys = new Set(aliases);
-    for (const [key, value] of Object.entries(data)) {
-        if (keys.has(headerKey(key)) && value !== null && value !== undefined)
-            return String(value).trim();
-    }
-    return "";
-}
-
-function addError(errors, field, message) {
-    errors[field] ??= [];
-    errors[field].push(message);
-}
-
-function normalizeLookup(value) {
-    return value.trim().toLocaleLowerCase();
-}
 
 router.get("/:id/missing-lookups", async (req, res, next) => {
     const tenantId = res.locals.auth.tenantId;
@@ -322,10 +398,68 @@ router.post("/:id/resolve-lookups", async (req, res, next) => {
     }
 });
 
-function validMoney(value) {
-    return /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(value);
-}
+// Checks every editable row in an import and refreshes the session counters.
+// Shared by the bulk "check all rows" endpoint and the upload flow.
+async function validateImportRows(tenantId, importId) {
+    const { categoryMap, unitMap } = await loadLookupMaps(prisma, tenantId);
 
+    const duplicateGroups = await prisma.$queryRaw`
+        SELECT LOWER(BTRIM("sku")) AS "sku"
+        FROM "ImportRow"
+        WHERE "tenantId" = ${tenantId}
+        AND "importId" = ${importId}
+        AND "sku" IS NOT NULL
+        AND BTRIM("sku") <> ''
+        GROUP BY 1
+        HAVING COUNT(*) > 1
+    `;
+    const duplicateSkuSet = new Set(duplicateGroups.map((item) => item.sku));
+
+    let lastRowNumber = 0;
+    while (true) {
+        const rows = await prisma.importRow.findMany({
+            where: { tenantId, importId, rowNumber: { gt: lastRowNumber }, status: { not: "IMPORTED" } },
+            orderBy: { rowNumber: "asc" },
+            take: 500,
+            select: { id: true, rowNumber: true, data: true },
+        });
+
+        if (!rows.length) break;
+        lastRowNumber = rows[rows.length - 1].rowNumber;
+
+        const candidateSkus = [...new Set(
+            rows.map((row) => normalizeLookup(extractRowValues(row.data).sku)).filter(Boolean),
+        )];
+        const existingSkuSet = await findExistingProductSkus(prisma, tenantId, candidateSkus);
+
+        await prisma.$transaction(rows.map((row) => {
+            const values = extractRowValues(row.data);
+            const normalizedSku = normalizeLookup(values.sku);
+            const duplicateSku = Boolean(values.sku) &&
+                (duplicateSkuSet.has(normalizedSku) || existingSkuSet.has(normalizedSku));
+            const validation = buildRowValidation({ values, categoryMap, unitMap, duplicateSku });
+
+            return prisma.importRow.update({
+                where: { id: row.id },
+                data: {
+                    status: validation.status,
+                    fieldErrors: validation.fieldErrors ?? Prisma.JsonNull,
+                    sku: values.sku || null,
+                    name: values.name || null,
+                    barcode: values.barcode || null,
+                },
+            });
+        }));
+    }
+
+    const summary = await summarizeImport(prisma, tenantId, importId);
+
+    return prisma.importSession.update({
+        where: { id: importId },
+        data: { ...summary, status: "READY_FOR_REVIEW" },
+        select: SESSION_SUMMARY_SELECT,
+    });
+}
 
 router.patch("/:id/rows/:rowId", async (req, res, next) => {
     const tenantId = res.locals.auth.tenantId;
@@ -367,7 +501,7 @@ router.patch("/:id/rows/:rowId", async (req, res, next) => {
 
         const existingRow = await prisma.importRow.findFirst({
             where: { id: rowId, importId, tenantId },
-            select: { id: true, status: true },
+            select: { id: true, status: true, data: true, sku: true },
         });
 
         if (!existingRow) {
@@ -380,42 +514,88 @@ router.patch("/:id/rows/:rowId", async (req, res, next) => {
             return;
         }
 
-        const updatedRow = await prisma.importRow.update({
+        const values = extractRowValues(data);
+        const previousSku = normalizeLookup(extractRowValues(existingRow.data ?? {}).sku);
+        const nextSku = normalizeLookup(values.sku);
+
+        // Save the edit first so re-checking sees the new values.
+        await prisma.importRow.update({
             where: { id: existingRow.id },
             data: {
                 data,
-                sku: readValue(data, ["sku", "productsku", "itemsku", "code", "productcode"]) || null,
-                name: readValue(data, ["name", "productname", "itemname", "title"]) || null,
-                barcode: readValue(data, ["barcode", "ean", "upc", "gtin"]) || null,
-                status: "PENDING",
-                fieldErrors: Prisma.JsonNull,
-            },
-            select: {
-                id: true,
-                rowNumber: true,
-                sku: true,
-                barcode: true,
-                name: true,
-                data: true,
-                fieldErrors: true,
-                status: true,
+                sku: values.sku || null,
+                name: values.name || null,
+                barcode: values.barcode || null,
             },
         });
 
-        await prisma.importSession.update({
-            where: { id: session.id },
+        // A SKU change can turn the edited row and any row sharing its old or
+        // new SKU into (or out of) a duplicate, so re-check all of them.
+        const affectedSkus = [...new Set([previousSku, nextSku].filter(Boolean))];
+        const siblingMatches = affectedSkus.length
+            ? await prisma.$queryRaw`
+                SELECT "id"
+                FROM "ImportRow"
+                WHERE "tenantId" = ${tenantId}
+                AND "importId" = ${importId}
+                AND "sku" IS NOT NULL
+                AND BTRIM("sku") <> ''
+                AND LOWER(BTRIM("sku")) IN (${Prisma.join(affectedSkus)})
+            `
+            : [];
+        const affectedIds = [...new Set([rowId, ...siblingMatches.map((item) => item.id)])];
+        const affectedRows = await prisma.importRow.findMany({
+            where: { tenantId, importId, id: { in: affectedIds }, status: { not: "IMPORTED" } },
+            select: { id: true, data: true },
+        });
+
+        const affectedSkuList = [...new Set(
+            affectedRows.map((row) => normalizeLookup(extractRowValues(row.data).sku)).filter(Boolean),
+        )];
+        const [duplicateCounts, existingSkuSet, { categoryMap, unitMap }] = await Promise.all([
+            countDuplicateSkus(prisma, tenantId, importId, affectedSkuList),
+            findExistingProductSkus(prisma, tenantId, affectedSkuList),
+            loadLookupMaps(prisma, tenantId),
+        ]);
+
+        const savedRows = await prisma.$transaction(affectedRows.map((row) => {
+            const rowValues = extractRowValues(row.data);
+            const normalizedSku = normalizeLookup(rowValues.sku);
+            const duplicateSku = Boolean(rowValues.sku) && (
+                (duplicateCounts.get(normalizedSku) ?? 0) > 1 ||
+                existingSkuSet.has(normalizedSku)
+            );
+            const validation = buildRowValidation({ values: rowValues, categoryMap, unitMap, duplicateSku });
+
+            return prisma.importRow.update({
+                where: { id: row.id },
+                data: {
+                    status: validation.status,
+                    fieldErrors: validation.fieldErrors ?? Prisma.JsonNull,
+                    sku: rowValues.sku || null,
+                    name: rowValues.name || null,
+                    barcode: rowValues.barcode || null,
+                },
+                select: ROW_SELECT,
+            });
+        }));
+
+        const summary = await summarizeImport(prisma, tenantId, importId);
+        const updatedSession = await prisma.importSession.update({
+            where: { id: importId },
             data: {
-                status: "UPLOADED",
-                validRows: 0,
-                invalidRows: 0,
-                duplicateRows: 0,
+                ...summary,
+                ...(session.status === "UPLOADED" ? { status: "READY_FOR_REVIEW" } : {}),
             },
+            select: SESSION_SUMMARY_SELECT,
         });
 
         res.json({
             success: true,
-            message: "Row changes saved. Revalidate the import before proceeding.",
-            row: updatedRow,
+            message: "Row saved and checked.",
+            row: savedRows.find((row) => row.id === rowId) ?? null,
+            siblingRows: savedRows.filter((row) => row.id !== rowId),
+            import: updatedSession,
         });
     }
     catch (error) {
@@ -448,123 +628,9 @@ router.post("/:id/validate", async (req, res, next) => {
             data: { status: "PROCESSING" },
         });
 
-        const [categories, units, duplicateSkus] = await Promise.all([
-            prisma.category.findMany({ where: { tenantId }, select: { id: true, name: true } }),
-            prisma.unit.findMany({ where: { tenantId }, select: { id: true, name: true } }),
-            prisma.$queryRaw `
-                SELECT LOWER(BTRIM("sku")) AS value, COUNT(*)::bigint AS count
-                FROM "ImportRow"
-                WHERE "tenantId" = ${tenantId} AND "importId" = ${importId}
-                AND "sku" IS NOT NULL AND BTRIM("sku") <> ''
-                GROUP BY LOWER(BTRIM("sku")) HAVING COUNT(*) > 1
-            `,
-        ]);
-        const categoryMap = new Map(categories.map((item) => [normalizeLookup(item.name), item.id]));
-        const unitMap = new Map(units.map((item) => [normalizeLookup(item.name), item.id]));
-        const duplicateSkuSet = new Set(duplicateSkus.map((item) => item.value));
-        let validRows = 0;
-        let invalidRows = 0;
-        let duplicateRows = 0;
-        let lastRowNumber = 0;
-        while (true) {
-            const rows = await prisma.importRow.findMany({
-                where: { tenantId, importId, rowNumber: { gt: lastRowNumber }, status: { not: "IMPORTED" } },
-                orderBy: { rowNumber: "asc" },
-                take: 500,
-                select: { id: true, data: true, sku: true, barcode: true, rowNumber: true },
-            });
-            if (!rows.length)
-                break;
-            
-            lastRowNumber = rows[rows.length - 1].rowNumber;
-            
-            const candidateSkus = [...new Set(rows
-                    .map((row) => row.sku?.trim().toLowerCase())
-                    .filter((value) => Boolean(value)))];
-            const existingSkus = candidateSkus.length
-                ? await prisma.$queryRaw `
-                        SELECT LOWER(BTRIM("sku")) AS sku
-                        FROM "Product"
-                        WHERE "tenantId" = ${tenantId}
-                        AND LOWER(BTRIM("sku")) IN (${Prisma.join(candidateSkus)})
-                    `
-                : [];
+        const updated = await validateImportRows(tenantId, importId);
 
-            const existingSkuSet = new Set(existingSkus.map((item) => item.sku));
-            const updates = rows.map((row) => {
-                const data = row.data;
-                const errors = {};
-                const sku = readValue(data, ["sku", "productsku", "itemsku", "code", "productcode"]);
-                const name = readValue(data, ["name", "productname", "itemname", "title"]);
-                const barcode = readValue(data, ["barcode", "ean", "upc", "gtin"]);
-                const category = readValue(data, ["category", "categoryname", "productcategory"]);
-                const unit = readValue(data, ["unit", "unitname", "uom"]);
-                const costPrice = readValue(data, ["costprice", "cost", "purchaseprice", "buyingprice"]);
-                const sellingPrice = readValue(data, ["sellingprice", "saleprice", "retailprice", "price"]);
-                const quantity = readValue(data, ["quantity", "qty", "stock", "openingstock"]);
-                if (!sku)
-                    addError(errors, "sku", "SKU is required.");
-                if (!name)
-                    addError(errors, "name", "Product name is required.");
-                if (!category)
-                    addError(errors, "category", "Category is required.");
-                else if (!categoryMap.has(normalizeLookup(category)))
-                    addError(errors, "category", `Category "${category}" does not exist in your business.`);
-                if (!unit)
-                    addError(errors, "unit", "Unit is required.");
-                else if (!unitMap.has(normalizeLookup(unit)))
-                    addError(errors, "unit", `Unit "${unit}" does not exist in your business.`);
-                if (!costPrice)
-                    addError(errors, "costPrice", "Cost price is required.");
-                else if (!validMoney(costPrice))
-                    addError(errors, "costPrice", "Enter a non-negative amount with up to 2 decimal places.");
-                if (!sellingPrice)
-                    addError(errors, "sellingPrice", "Selling price is required.");
-                else if (!validMoney(sellingPrice))
-                    addError(errors, "sellingPrice", "Enter a non-negative amount with up to 2 decimal places.");
-                if (!quantity)
-                    addError(errors, "quantity", "Quantity is required.");
-                else if (!/^\d+$/.test(quantity) || !Number.isSafeInteger(Number(quantity)) || Number(quantity) > 2147483647) {
-                    addError(errors, "quantity", "Quantity must be a non-negative whole number.");
-                }
-                
-                const normalizedSku = sku.trim().toLowerCase();
-                const duplicateSku = Boolean(sku) && (duplicateSkuSet.has(normalizedSku) || existingSkuSet.has(normalizedSku));
-
-                if (duplicateSku)
-                    addError(errors, "sku", "This SKU is duplicated in the file or already exists in your products.");
-                
-                const isDuplicate = duplicateSku;
-                
-                const status = isDuplicate ? "DUPLICATE" : Object.keys(errors).length ? "INVALID" : "VALID";
-                if (status === "DUPLICATE") {
-                    duplicateRows += 1;
-                    // Duplicate rows can also have independent validation errors.
-                    // Count those in invalidRows as well, while keeping DUPLICATE
-                    // as the row's primary status for filtering and display.
-                    if (Object.keys(errors).some((field) => field !== "sku"))
-                        invalidRows += 1;
-                } else if (status === "INVALID") {
-                    invalidRows += 1;
-                } else {
-                    validRows += 1;
-                }
-                return prisma.importRow.update({
-                    where: { id: row.id },
-                    data: { status, fieldErrors: Object.keys(errors).length ? errors : Prisma.JsonNull },
-                });
-            });
-
-            await prisma.$transaction(updates);
-        }
-
-        const updated = await prisma.importSession.update({
-            where: { id: session.id },
-            data: { status: "READY_FOR_REVIEW", validRows, invalidRows, duplicateRows, failedRows: 0 },
-            select: { id: true, fileName: true, status: true, totalRows: true, validRows: true, invalidRows: true, duplicateRows: true, importedRows: true, failedRows: true },
-        });
-        
-        res.json({ success: true, message: "Import rows validated.", import: updated });
+        res.json({ success: true, message: "All rows checked.", import: updated });
     }
     catch (error) {
         await prisma.importSession.updateMany({
@@ -881,7 +947,7 @@ router.get("/:id/rows", async (req, res, next) => {
         const pageSize = Math.min(100, Math.max(1, Number.parseInt(String(req.query.pageSize ?? "25"), 10) || 25));
         const status = typeof req.query.status === "string" ? req.query.status.toUpperCase() : "ALL";
         const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
-        const allowedStatuses = ["PENDING", "VALID", "INVALID", "DUPLICATE", "IMPORTED", "FAILED"];
+        const allowedStatuses = ["PENDING", "VALID", "INVALID", "DUPLICATE", "IMPORTED", "FAILED", "NEEDS_FIXING"];
         
         if (status !== "ALL" && !allowedStatuses.includes(status)) {
             res.status(400).json({ success: false, message: "Unsupported row status filter." });
@@ -890,7 +956,11 @@ router.get("/:id/rows", async (req, res, next) => {
         const where = {
             tenantId,
             importId,
-            ...(status !== "ALL" ? { status: status } : {}),
+            ...(status === "ALL"
+                ? {}
+                : status === "NEEDS_FIXING"
+                    ? { status: { in: ["INVALID", "DUPLICATE", "FAILED"] } }
+                    : { status: status }),
             ...(search ? {
                 OR: [
                     { sku: { contains: search, mode: "insensitive" } },

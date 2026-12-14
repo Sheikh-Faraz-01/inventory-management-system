@@ -133,16 +133,20 @@ export function getImportRows(
   );
 }
 
+export type ImportRowSaveResult = {
+  success: boolean;
+  message: string;
+  row: ImportRowView | null;
+  siblingRows: ImportRowView[];
+  import: ImportSessionView;
+};
+
 export function updateImportRow(
   id: string,
   rowId: string,
   data: Record<string, unknown>,
 ) {
-  return request<{
-    success: boolean;
-    message: string;
-    row: ImportRowView;
-  }>(`/imports/${id}/rows/${rowId}`, {
+  return request<ImportRowSaveResult>(`/imports/${id}/rows/${rowId}`, {
     method: "PATCH",
     body: JSON.stringify({ data }),
   });

@@ -58,7 +58,7 @@ The frontend source is under `frontend/src/`.
 
 The UI uses Tailwind CSS and reusable shadcn-style components. AG Grid is used for the import review table.
 
-The frontend does not hold the complete import dataset. It requests the required page from the API. The active import session ID is kept in browser `localStorage`; saved rows remain in PostgreSQL. Unsaved cell edits are held in React state and are not persisted across a page refresh.
+The frontend does not hold the complete import dataset. It requests the required page from the API. The active import session ID is kept in browser `localStorage`; saved rows remain in PostgreSQL. Cell edits are sent to the API shortly after they are made and rechecked in the same request; only an edit still inside the short auto-save delay is held in React state.
 
 ## 4. Backend Structure
 
@@ -144,14 +144,14 @@ flowchart TD
     D --> E["Rows normalized and yielded incrementally"]
     E --> F["Create ImportSession and stage ImportRows<br/>database batches of 500"]
     F --> G["Import ready for review"]
-    G --> H["Frontend requests one page of rows"]
-    H --> I["User reviews and edits rows"]
-    I --> J["Save edits to staged rows"]
-    J --> K["Run or rerun validation"]
+    G --> H["Automatic validation<br/>statuses and counters"]
+    H --> I["Frontend requests one page of rows"]
+    I --> J["User reviews and edits a cell"]
+    J --> K["PATCH row: save + recheck<br/>edit, siblings, counters"]
     K --> L{"Valid rows available?"}
     L -->|"Yes"| M["Commit valid rows<br/>batches of 100"]
-    L -->|"No"| N["Correct errors and revalidate"]
-    N --> H
+    L -->|"No"| N["Correct rows in the grid"]
+    N --> J
     M --> O["Update row and session statuses"]
     O --> P["Product catalog"]
 ```
@@ -161,9 +161,11 @@ flowchart TD
 1. **Upload:** The authenticated user uploads one CSV or XLSX file. The current upload limit is 50 MB.
 2. **Parse:** Multer uses memory storage. The parser reads CSV data or the first worksheet of an XLSX file and yields normalized rows incrementally.
 3. **Stage:** The backend creates an `ImportSession` and inserts `ImportRow` records in batches of 500.
-4. **Review:** The frontend fetches a page of staged rows at a time. The default page size is 25 and the API caps it at 100.
-5. **Edit and validate:** User edits are saved to the staged records. Validation checks required fields, numeric values, tenant-owned category/unit references, and duplicate SKUs.
-6. **Commit:** Valid rows are committed to `Product` in batches of 100. If a batch fails, individual retries are used to identify row-level failures. Successful rows remain imported; failed rows can be addressed and retried according to their state.
+4. **Review:** The frontend shows a workspace with a collapsible left panel for upload, filters, and import actions, plus an editable row table. It fetches a page of staged rows at a time. The default page size is 25 and the API caps it at 100.
+5. **Validate automatically:** After upload, the backend checks required fields, numeric values, tenant-owned category/unit references, and duplicate SKUs. The same rules are shared with the single-row endpoint.
+6. **Edit and recheck:** The grid saves each committed cell edit with a short debounce, then the row endpoint saves the row, rechecks it, rechecks rows that shared its previous or new SKU, and returns the refreshed session counters. The bulk validate endpoint remains available as a manual recovery action.
+7. **Bulk apply:** Selected rows can receive the same category or unit. The browser calls the row save endpoint for each selected row so the normal save-and-recheck rules, sibling SKU checks, and session counters all still apply. The panel can also export the current rows-needing-fixing list to CSV, including each row's issue messages, for offline correction.
+8. **Commit:** Valid rows are committed to `Product` in batches of 100. If a batch fails, individual retries are used to identify row-level failures. Successful rows remain imported; failed rows can be addressed and retried according to their state.
 
 ### Important distinction about large files
 
@@ -197,7 +199,7 @@ VITE_TENANT_API_URL=http://localhost:5001/api
 - **Database-backed staging:** imported rows are stored in PostgreSQL, not kept entirely in browser memory.
 - **Paginated review:** the frontend retrieves only the rows needed for the current page.
 - **Incremental processing:** parsing and staging use row iteration and database batches.
-- **Recoverable saved work:** saved staged rows can be loaded again using the active import session ID.
+- **Recoverable saved work:** staged rows are saved as they are edited and can be loaded again using the active import session ID.
 - **Controlled commits:** valid rows are committed in batches, with failures tracked separately.
 
 ## 10. Areas for Continued Review
@@ -208,8 +210,8 @@ The following are useful areas for ongoing engineering review as the application
 - Consistent tenant scoping and authorization in every route.
 - Session lifecycle, expiry, cookie settings, and deployment CORS configuration.
 - Import consistency, transaction boundaries, and retry behavior.
-- Whether unsaved grid edits should survive a browser refresh.
 - Automated backend and frontend tests (Vitest is not currently configured).
+- Bulk row actions (apply a category or unit to many rows, skip rows) as a follow-up to automatic saving.
 
 ---
 

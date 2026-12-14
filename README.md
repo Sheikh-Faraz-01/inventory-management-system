@@ -42,7 +42,7 @@ The import workflow stores uploaded rows in PostgreSQL, validates them on the se
 - Parse rows incrementally and stage them in PostgreSQL.
 - Review rows in AG Grid without loading the entire import into the browser.
 - Use server-side pagination, status filtering, and SKU/name search.
-- Edit individual row values, save changes to the server, and revalidate.
+- Edit individual row values; each edit is saved to the server and rechecked automatically.
 - Show field-level validation errors and duplicate-SKU results.
 - Commit valid rows in batches.
 - Isolate row-level failures when a commit batch fails so successful rows can still be imported.
@@ -376,15 +376,17 @@ After upload, the browser does not receive all staged rows. The review screen re
 
 1. Register or sign in to a business account.
 2. Create the categories and units needed by the import.
-3. Select a CSV or XLSX file and upload it.
-4. The backend creates an import session, parses the file, and stages rows in batches.
-5. Run validation. The server checks required fields, numeric formats, category/unit references, and duplicate SKUs.
-6. Review rows in the paginated grid. Filter by status or search by SKU/name.
-7. Edit individual cells as needed and save the row changes. Saving sends the edited row to the API; it is not just a local grid change.
-8. Revalidate after saving edits. The row's status and field errors are recalculated.
-9. Commit valid rows. The backend processes valid rows in batches of 100.
-10. If a batch fails, its rows are retried individually to isolate failures. Successful rows remain imported; failed rows are marked for correction and retry.
-11. Correct remaining invalid, duplicate, or failed rows, save, revalidate, and commit again as appropriate.
+3. Open the import workspace. The collapsible left panel holds the upload form, row filters, and import actions; the main area is the editable row table.
+4. Select a CSV or XLSX file in the panel and upload it.
+5. The backend creates an import session, parses the file, and stages rows in batches.
+6. Validation runs automatically. The server checks required fields, numeric formats, category/unit references, and duplicate SKUs.
+7. Review rows in the paginated grid. The panel's summary chips (All rows, Ready to import, Needs fixing, Imported) filter the list, and SKU/name search narrows it further.
+8. Edit any cell. The edit is saved and that row is rechecked automatically; if a SKU change affects another row, both rows are updated. No separate save or revalidate step is needed.
+9. Use the row checkboxes to select several rows, then apply a category or unit to all of them at once. Each selected row is saved and rechecked with the same rules as an individual edit.
+10. Import the ready rows from the panel. The backend processes valid rows in batches of 100.
+11. If a batch fails, its rows are retried individually to isolate failures. Successful rows remain imported; failed rows are marked for correction and retry.
+12. If you want to correct values offline, use **Export N rows to fix** in the panel to download those rows with their current issue messages, then re-upload the corrected file as a new import.
+13. Correct remaining invalid, duplicate, or failed rows and import again as appropriate.
 
 SKU duplicates are checked within the uploaded import and against products already in the same tenant's catalog. Duplicate SKU matching trims surrounding whitespace and ignores case. Duplicate barcodes are allowed. An upload always creates a new import session; uploading the same file again does not reopen an earlier session.
 
@@ -398,8 +400,8 @@ A ready-to-use example file is available at [`sample-data/inventory-sample.csv`]
 2. Start the backend and frontend, then register or sign in to your own business account.
 3. Open **CSV / Excel Import** and upload `sample-data/inventory-sample.csv`.
 4. The file includes example categories and units such as `Electronics`, `Office Supplies`, `Piece`, `Pack`, and `Set`. These are sample lookup values, not automatically preloaded into a new business.
-5. If those categories or units do not exist in the signed-in business catalogue, use the initial missing-options prompt to create them, or continue without creating them and later choose **Find missing options** in the import review toolbar. You can also create them manually in Product Catalog.
-6. Review validation results, correct any issues if needed, save edits, revalidate, and import the valid rows.
+5. If those categories or units do not exist in the signed-in business catalogue, use the **Create them** action in the missing-options banner to add them. You can also create them manually in Product Catalog.
+6. Review validation results, correct any issues if needed, and import the ready rows. Edits are saved and rechecked automatically.
 
 The sample file is safe to reuse for testing in a fresh business account. If you upload it again after importing the same SKUs, the existing products will be reported as duplicate SKUs, because SKU is unique within a business.
 
@@ -407,7 +409,7 @@ The sample file is safe to reuse for testing in a fresh business account. If you
 
 The frontend stores the active import session ID in browser `localStorage`, scoped by tenant. When the user returns or refreshes the page, the frontend requests that session from the backend and reloads its saved rows from PostgreSQL.
 
-Unsaved cell edits are held only in React state. They are not written to `localStorage` and will be lost if the page is refreshed or closed before saving. The UI warns before navigating away while unsaved edits are present. Save row changes before refreshing if those edits need to be retained.
+Cell edits are saved to the server automatically a moment after you finish typing, then rechecked in the same request. If a save fails, the typed value stays in the grid, the row is marked **Not saved · Retry**, and the banner offers a retry. Edits waiting on the short auto-save delay are flushed when you change pages, filters, or leave the screen. Only the page load itself is not persisted locally.
 
 The stored session ID is a convenience for reopening the active import; it is not a backup of the import data. Saved import rows remain in PostgreSQL until the import is discarded or removed through the application's workflow.
 
@@ -506,8 +508,8 @@ Example product JSON body:
 | POST | `/imports` | Upload one CSV/XLSX file as multipart form field `file` and stage its rows. |
 | GET | `/imports/:id` | Retrieve an import session and its counters. |
 | GET | `/imports/:id/rows` | Retrieve one page of staged rows. |
-| PATCH | `/imports/:id/rows/:rowId` | Save the edited data object for one staged row. |
-| POST | `/imports/:id/validate` | Validate unimported rows and update their statuses. |
+| PATCH | `/imports/:id/rows/:rowId` | Save one row, recheck it (and any rows sharing its old or new SKU), and return the refreshed session counters. |
+| POST | `/imports/:id/validate` | Recheck every unimported row and refresh statuses and counters. |
 | POST | `/imports/:id/commit` | Commit rows currently marked valid. |
 | DELETE | `/imports/:id` | Discard an unfinished import session. |
 
@@ -515,7 +517,7 @@ Row-list query parameters:
 
 - `page`: page number (default `1`).
 - `pageSize`: rows per page (default `25`, maximum `100`).
-- `status`: `ALL`, `PENDING`, `VALID`, `INVALID`, `DUPLICATE`, `IMPORTED`, or `FAILED`.
+- `status`: `ALL`, `PENDING`, `VALID`, `INVALID`, `DUPLICATE`, `IMPORTED`, `FAILED`, or `NEEDS_FIXING` (invalid, duplicate, and failed rows together).
 - `search`: case-insensitive search against staged SKU and product name.
 
 Example:
@@ -540,7 +542,7 @@ A row update sends a `data` object containing the row's edited source values:
 }
 ```
 
-The edit endpoint saves the supplied row data and resets its status to pending validation. Revalidate the import before attempting to commit edited rows.
+The edit endpoint saves the supplied row data and immediately rechecks it using the same rules as a full validation. It also rechecks sibling rows that shared the row's previous or new SKU, updates the session counters, and returns the edited row, any sibling rows, and the refreshed session. A failed save leaves the row unchanged and returns an error that the UI surfaces with a retry action.
 
 ### Error responses
 
