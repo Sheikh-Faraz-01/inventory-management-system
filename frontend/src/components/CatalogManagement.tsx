@@ -49,12 +49,10 @@ export default function CatalogManagement() {
   const productDrafts = useRef<Record<string, Partial<ProductInput>>>({});
   const productSaveTimers = useRef<Record<string, number>>({});
   const productSaveInFlight = useRef<Record<string, boolean>>({});
-  const [showProductForm, setShowProductForm] = useState(false);
   const [showCategoryDialog, setShowCategoryDialog] = useState(false);
   const [showUnitDialog, setShowUnitDialog] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<string | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState<CatalogProduct | null>(null);
-  const [productForm, setProductForm] = useState<ProductInput>(emptyProduct);
+  const [newProductDraft, setNewProductDraft] = useState<ProductInput | null>(null);
+  const [creatingProduct, setCreatingProduct] = useState(false);
   const [categoryName, setCategoryName] = useState("");
   const [unitName, setUnitName] = useState("");
   const [unitSymbol, setUnitSymbol] = useState("");
@@ -138,6 +136,11 @@ export default function CatalogManagement() {
   function handleProductCellChanged(event: CellValueChangedEvent<CatalogProduct>) {
     const field = event.colDef.field;
     if (!field || !event.data || event.newValue === event.oldValue) return;
+    if (event.data.id === "__new_product__") {
+      const value = field === "quantity" ? Number(event.newValue) : String(event.newValue ?? "");
+      setNewProductDraft((current) => current ? { ...current, [field]: value } : current);
+      return;
+    }
     const productId = event.data.id;
     const value = field === "quantity" ? Number(event.newValue) : event.newValue;
     productDrafts.current[productId] = { ...productDrafts.current[productId], [field]: value };
@@ -180,43 +183,62 @@ export default function CatalogManagement() {
       { field: "description", headerName: "Description", minWidth: 180, editable: true, valueFormatter: (params) => params.value ?? "" },
       { headerName: "Save status", minWidth: 125, width: 130, editable: false,
         cellRenderer: (params: ICellRendererParams<CatalogProduct>) => {
+          if (params.data?.id === "__new_product__") return <span className="text-xs font-medium text-amber-700 dark:text-amber-400">New · unsaved</span>;
           const state = params.data ? productSaveState[params.data.id] : undefined;
           if (state === "saving") return <span className="text-xs text-neutral-500">Saving…</span>;
           if (state === "error") return <span className="text-xs font-medium text-red-600 dark:text-red-400">Save failed · edit to retry</span>;
           return <span className="text-xs text-emerald-700 dark:text-emerald-400">Saved</span>;
         } },
+      { headerName: "Actions", minWidth: 150, width: 160, editable: false, sortable: false,
+        cellRenderer: (params: ICellRendererParams<CatalogProduct>) => params.data?.id === "__new_product__" ? (
+          <div className="flex h-full items-center gap-1">
+            <button type="button" disabled={creatingProduct} onClick={() => void saveNewProduct()} className="rounded-md bg-neutral-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-neutral-700 disabled:opacity-50 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200">{creatingProduct ? "Saving…" : "Save"}</button>
+            <button type="button" disabled={creatingProduct} onClick={cancelNewProduct} className="rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800">Cancel</button>
+          </div>
+        ) : null },
     ];
-  }, [categories, units, productSaveState]);
+  }, [categories, units, productSaveState, creatingProduct]);
 
   const startNewProduct = () => {
-    setEditingProduct(null);
-    setProductForm({ ...emptyProduct, categoryId: categories[0]?.id ?? "", unitId: units[0]?.id ?? "" });
-    setShowProductForm(true);
+    if (newProductDraft) return;
+    if (!categories.length || !units.length) {
+      toast({ title: "Set up your catalogue first", description: "Add at least one category and one unit before creating a product.", variant: "error" });
+      return;
+    }
+    setNewProductDraft({ ...emptyProduct, categoryId: categories[0].id, unitId: units[0].id });
   };
 
-  const startEditProduct = (product: CatalogProduct) => {
-    setEditingProduct(product.id);
-    setProductForm({
-      sku: product.sku, barcode: product.barcode ?? "", name: product.name,
-      description: product.description ?? "", categoryId: product.categoryId, unitId: product.unitId,
-      costPrice: product.costPrice, sellingPrice: product.sellingPrice, quantity: product.quantity,
-    });
-    setShowProductForm(true);
+  const cancelNewProduct = () => {
+    if (!creatingProduct) setNewProductDraft(null);
   };
 
-  async function submitProduct(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
+  async function saveNewProduct() {
+    if (!newProductDraft || creatingProduct) return;
+    const draft = {
+      ...newProductDraft,
+      sku: newProductDraft.sku.trim(),
+      name: newProductDraft.name.trim(),
+      barcode: newProductDraft.barcode?.trim() ?? "",
+      description: newProductDraft.description?.trim() ?? "",
+      costPrice: String(newProductDraft.costPrice).trim(),
+      sellingPrice: String(newProductDraft.sellingPrice).trim(),
+    };
+    if (!draft.sku || !draft.name || !draft.categoryId || !draft.unitId || !draft.costPrice || !draft.sellingPrice || Number.isNaN(Number(draft.quantity)) || Number(draft.quantity) < 0) {
+      toast({ title: "Complete the required fields", description: "SKU, product name, category, unit, quantity, cost price, and selling price are required.", variant: "error" });
+      return;
+    }
+    setCreatingProduct(true);
     try {
-      if (editingProduct) await updateProduct(editingProduct, productForm);
-      else await createProduct(productForm);
-      setShowProductForm(false);
-      setEditingProduct(null);
-      setProductForm(emptyProduct);
+      const result = await createProduct(draft);
+      setNewProductDraft(null);
+      setSelectedProductIds([]);
       await loadProducts();
-      toast({ title: editingProduct ? "Product updated" : "Product created", description: "Your catalogue has been saved.", variant: "success" });
-    } catch (error) { notifyError(error); }
-    finally { setSaving(false); }
+      toast({ title: "Product created", description: result.product.name + " has been added to your catalogue.", variant: "success" });
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      setCreatingProduct(false);
+    }
   }
 
   async function submitCategory(event: FormEvent<HTMLFormElement>) {
@@ -295,7 +317,7 @@ export default function CatalogManagement() {
           <h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-950 dark:text-white">Products & settings</h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">Manage your products, categories, and measurement units.</p>
         </div>
-        {section === "products" && <Button onClick={startNewProduct}>Add product</Button>}
+        {section === "products" && <Button onClick={startNewProduct} disabled={!!newProductDraft}>Add product</Button>}
         {section === "categories" && <Button onClick={() => { setEditingCatalog(null); setCategoryName(""); setShowCategoryDialog(true); }}>Add category</Button>}
         {section === "units" && <Button onClick={() => { setEditingCatalog(null); setUnitName(""); setUnitSymbol(""); setShowUnitDialog(true); }}>Add unit</Button>}
       </div>
@@ -318,59 +340,12 @@ export default function CatalogManagement() {
           </div>
         </div>
 
-        <Dialog open={selectedProduct !== null} onOpenChange={(open) => { if (!open) setSelectedProduct(null); }} title="Product details" description="Complete product information, including fields kept out of the compact catalogue table.">
-          {selectedProduct && (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-900">
-                <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">Product</p>
-                <h3 className="mt-1 text-lg font-semibold text-neutral-950 dark:text-neutral-50">{selectedProduct.name}</h3>
-                <p className="mt-1 font-mono text-xs text-neutral-500">{selectedProduct.sku}</p>
-              </div>
-              <dl className="grid gap-3 sm:grid-cols-2">
-                {[
-                  ["Category", selectedProduct.category.name],
-                  ["Unit", selectedProduct.unit.name + (selectedProduct.unit.symbol ? ` (${selectedProduct.unit.symbol})` : "")],
-                  ["Stock quantity", String(selectedProduct.quantity)],
-                  ["Cost price", selectedProduct.costPrice],
-                  ["Selling price", selectedProduct.sellingPrice],
-                  ["Barcode", selectedProduct.barcode || "Not provided"],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg border border-neutral-200 px-3 py-2.5 dark:border-neutral-800">
-                    <dt className="text-xs text-neutral-500">{label}</dt>
-                    <dd className="mt-1 text-sm font-medium text-neutral-900 dark:text-neutral-100">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="rounded-lg border border-neutral-200 px-3 py-3 dark:border-neutral-800">
-                <dt className="text-xs text-neutral-500">Description</dt>
-                <dd className="mt-1 whitespace-pre-wrap text-sm text-neutral-800 dark:text-neutral-200">{selectedProduct.description?.trim() || "No description provided."}</dd>
-              </div>
-              <div className="flex justify-end">
-                <Button variant="outline" onClick={() => setSelectedProduct(null)}>Close</Button>
-              </div>
-            </div>
-          )}
-        </Dialog>
-
-        <Dialog open={showProductForm} onOpenChange={setShowProductForm} title={editingProduct ? "Edit product" : "Add a product"} description="Complete the required fields to add this product. Optional details can be added later.">
-          <form onSubmit={submitProduct}>
-          {categories.length === 0 || units.length === 0 ? <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Add at least one category and one unit before creating products.</p> : null}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="text-xs font-medium text-slate-600">SKU <span className="text-red-600">*</span><Input className="mt-1" value={productForm.sku} onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })} required /></label>
-            <label className="text-xs font-medium text-slate-600">Product name <span className="text-red-600">*</span><Input className="mt-1" value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} required /></label>
-            <label className="text-xs font-medium text-slate-600">Barcode (optional)<Input className="mt-1" value={productForm.barcode ?? ""} onChange={(e) => setProductForm({ ...productForm, barcode: e.target.value })} /></label>
-            <label className="text-xs font-medium text-slate-600">Category <span className="text-red-600">*</span><select className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" value={productForm.categoryId} onChange={(e) => setProductForm({ ...productForm, categoryId: e.target.value })} required><option value="">Select category</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-            <label className="text-xs font-medium text-slate-600">Unit <span className="text-red-600">*</span><select className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" value={productForm.unitId} onChange={(e) => setProductForm({ ...productForm, unitId: e.target.value })} required><option value="">Select unit</option>{units.map((u) => <option key={u.id} value={u.id}>{u.name}{u.symbol ? ` (${u.symbol})` : ""}</option>)}</select></label>
-            <label className="text-xs font-medium text-slate-600">Quantity <span className="text-red-600">*</span><Input className="mt-1" type="number" min="0" step="1" value={productForm.quantity} onChange={(e) => setProductForm({ ...productForm, quantity: Number(e.target.value) })} required /></label>
-            <label className="text-xs font-medium text-slate-600">Cost price <span className="text-red-600">*</span><Input className="mt-1" type="number" min="0" step="0.01" value={productForm.costPrice} onChange={(e) => setProductForm({ ...productForm, costPrice: e.target.value })} required /></label>
-            <label className="text-xs font-medium text-slate-600">Selling price <span className="text-red-600">*</span><Input className="mt-1" type="number" min="0" step="0.01" value={productForm.sellingPrice} onChange={(e) => setProductForm({ ...productForm, sellingPrice: e.target.value })} required /></label>
-            <label className="text-xs font-medium text-slate-600 sm:col-span-2 lg:col-span-1">Description (optional)<Input className="mt-1" value={productForm.description ?? ""} onChange={(e) => setProductForm({ ...productForm, description: e.target.value })} /></label>
+        {newProductDraft && (
+          <div className="mb-3 flex flex-col gap-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm dark:border-neutral-800 dark:bg-neutral-900 sm:flex-row sm:items-center sm:justify-between">
+            <span className="font-medium text-neutral-900 dark:text-neutral-100">New product row</span>
+            <span className="text-xs text-neutral-500 dark:text-neutral-400">Fill in the required fields marked with * directly in the table, then select Save.</span>
           </div>
-          <div className="mt-4 flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setShowProductForm(false)}>Cancel</Button><Button type="submit" disabled={saving || !categories.length || !units.length}>{saving ? "Saving..." : editingProduct ? "Save changes" : "Create product"}</Button></div>
-
-          </form>
-        </Dialog>
-
+        )}
         {loading ? (
           <div className="py-14 text-center text-sm text-neutral-500">Loading products…</div>
         ) : (
@@ -378,7 +353,15 @@ export default function CatalogManagement() {
             <div className="inventory-grid inventory-grid-compact">
               <AgGridReact<CatalogProduct>
                 theme={gridTheme}
-                rowData={products}
+                rowData={newProductDraft ? [{
+                  id: "__new_product__", sku: newProductDraft.sku, barcode: newProductDraft.barcode ?? "",
+                  name: newProductDraft.name, description: newProductDraft.description ?? "",
+                  categoryId: newProductDraft.categoryId, unitId: newProductDraft.unitId,
+                  costPrice: newProductDraft.costPrice, sellingPrice: newProductDraft.sellingPrice,
+                  quantity: newProductDraft.quantity, createdAt: "", updatedAt: "",
+                  category: categories.find((item) => item.id === newProductDraft.categoryId) ?? { id: "", name: "" },
+                  unit: units.find((item) => item.id === newProductDraft.unitId) ?? { id: "", name: "", symbol: null },
+                } as CatalogProduct, ...products] : products}
                 columnDefs={productColumnDefs}
                 defaultColDef={{ resizable: true, sortable: true, suppressMovable: true, minWidth: 100, wrapHeaderText: true, autoHeaderHeight: true }}
                 rowHeight={44}
@@ -388,7 +371,9 @@ export default function CatalogManagement() {
                 stopEditingWhenCellsLoseFocus
                 onCellValueChanged={handleProductCellChanged}
                 rowSelection={{ mode: "multiRow", checkboxes: true, headerCheckbox: true, enableClickSelection: false }}
-                onSelectionChanged={(event) => setSelectedProductIds(event.api.getSelectedRows().map((product) => product.id))}
+                onSelectionChanged={(event) => setSelectedProductIds(event.api.getSelectedRows().filter((product) => product.id !== "__new_product__").map((product) => product.id))}
+                getRowStyle={(params) => params.data?.id === "__new_product__" ? { backgroundColor: theme === "dark" ? "#242424" : "#fffdf2" } : undefined}
+                isRowSelectable={(params) => params.data?.id !== "__new_product__"}
                 alwaysShowHorizontalScroll
                 suppressHorizontalScroll={false}
                 overlayNoRowsTemplate={search ? "No matching products." : "Your catalogue is empty. Add your first product to get started."}
