@@ -521,8 +521,6 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
             : null}
 
           <Header
-            title={cfg.title}
-            subtitle={cfg.subtitle}
             labels={cfg.labels}
             isSending={chat.isSending}
             sidebarOpen={sidebarOpen}
@@ -548,9 +546,32 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
             </div>
           ) : null}
 
-          <div className="relative flex min-h-0 flex-1 overflow-hidden">
-            {sidebarOpen ? (
-              isWide ? (
+          <div className="relative min-h-0 flex-1 overflow-hidden">
+            {isWide && sidebarOpen ? (
+              <Sidebar
+                threads={chat.threads}
+                activeId={chat.activeId}
+                labels={cfg.labels}
+                search={search}
+                onSearchChange={setSearch}
+                onNewChat={handleNewChat}
+                onOpenThread={chat.openThread}
+                onRenameThread={chat.renameThread}
+                onPinThread={chat.pinThread}
+                onDuplicateThread={chat.duplicateThread}
+                onDeleteThread={chat.deleteThread}
+                className="cb-fade-in absolute inset-y-0 left-0 z-20 w-[280px] border-r border-[var(--cb-border)]"
+              />
+            ) : null}
+
+            {!isWide && sidebarOpen ? (
+              <div className="absolute inset-0 z-30">
+                <button
+                  type="button"
+                  className="cb-fade-in absolute inset-0 h-full w-full cursor-default bg-[var(--cb-scrim)]"
+                  aria-label={cfg.labels.cancel}
+                  onClick={() => setSidebarOpen(false)}
+                />
                 <Sidebar
                   threads={chat.threads}
                   activeId={chat.activeId}
@@ -558,42 +579,20 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
                   search={search}
                   onSearchChange={setSearch}
                   onNewChat={handleNewChat}
-                  onOpenThread={chat.openThread}
+                  onOpenThread={(id) => {
+                    chat.openThread(id);
+                    setSidebarOpen(false);
+                  }}
                   onRenameThread={chat.renameThread}
                   onPinThread={chat.pinThread}
                   onDuplicateThread={chat.duplicateThread}
                   onDeleteThread={chat.deleteThread}
-                  className="cb-fade-in w-[280px] shrink-0 border-r border-[var(--cb-border)]"
+                  className="cb-slide-in-left absolute inset-y-0 left-0 z-10 w-[85%] max-w-[300px] border-r border-[var(--cb-border)] shadow-2xl"
                 />
-              ) : (
-                <>
-                  <div
-                    className="cb-fade-in absolute inset-0 z-20 bg-[var(--cb-scrim)]"
-                    aria-hidden="true"
-                    onClick={() => setSidebarOpen(false)}
-                  />
-                  <Sidebar
-                    threads={chat.threads}
-                    activeId={chat.activeId}
-                    labels={cfg.labels}
-                    search={search}
-                    onSearchChange={setSearch}
-                    onNewChat={handleNewChat}
-                    onOpenThread={(id) => {
-                      chat.openThread(id);
-                      setSidebarOpen(false);
-                    }}
-                    onRenameThread={chat.renameThread}
-                    onPinThread={chat.pinThread}
-                    onDuplicateThread={chat.duplicateThread}
-                    onDeleteThread={chat.deleteThread}
-                    className="cb-slide-in-left absolute inset-y-0 left-0 z-30 w-[85%] max-w-[300px] border-r border-[var(--cb-border)] shadow-2xl"
-                  />
-                </>
-              )
+              </div>
             ) : null}
 
-            <div className="relative flex min-w-0 flex-1 flex-col">
+            <div className="relative z-0 flex h-full min-w-0 flex-col">
               <MessageList
                 messages={chat.messages}
                 isSending={chat.isSending}
