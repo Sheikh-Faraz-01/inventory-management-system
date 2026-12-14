@@ -428,7 +428,46 @@ export default function ImportReview() {
     });
 
     return [
-      { field: "rowNumber", headerName: "#", width: 58, minWidth: 54, maxWidth: 64, pinned: "left", editable: false },
+      {
+        field: "rowNumber",
+        headerName: "#",
+        width: 58,
+        minWidth: 54,
+        maxWidth: 64,
+        pinned: "left",
+        editable: false,
+        cellRenderer: (params: ICellRendererParams<GridRow>) => {
+          const data = params.data;
+          if (!data) return null;
+
+          const hasError =
+            ["INVALID", "DUPLICATE", "FAILED"].includes(data.status) ||
+            countFieldIssues(data.fieldErrors) > 0;
+
+          if (hasError) {
+            return (
+              <span
+                className="inline-flex h-full items-center justify-center text-red-600 dark:text-red-400"
+                title="This row has an error"
+                aria-label={`Row ${data.rowNumber} has an error`}
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  className="size-[17px]"
+                >
+                  <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M10 5.5v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <circle cx="10" cy="13.5" r="1" fill="currentColor" />
+                </svg>
+              </span>
+            );
+          }
+
+          return <span className="inline-flex h-full items-center">{data.rowNumber}</span>;
+        },
+      },
       fieldColumn("sku", "SKU", 112),
       fieldColumn("name", "Product", 155),
       ...(showOptionalColumns ? [
