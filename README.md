@@ -15,6 +15,7 @@ The import workflow stores uploaded rows in PostgreSQL, validates them on the se
 - [Environment variables](#environment-variables)
 - [Database and tenant isolation](#database-and-tenant-isolation)
 - [Product data rules](#product-data-rules)
+- [Product drafts](#product-drafts)
 - [CSV and Excel import](#csv-and-excel-import)
 - [Import session recovery](#import-session-recovery)
 - [API reference](#api-reference)
@@ -34,7 +35,12 @@ The import workflow stores uploaded rows in PostgreSQL, validates them on the se
 - Create, view, edit, and delete products.
 - Manage categories and units independently.
 - Search products by name, SKU, or barcode.
-- Browse products with server-side pagination.
+- Browse active products with server-side pagination.
+- Create unfinished product drafts and edit them inline in the same Products AG Grid as active products.
+- Filter the combined grid by All, Active, or Drafts; draft rows have a status indicator and validation feedback.
+- Automatically save draft edits and restore drafts from PostgreSQL after a refresh.
+- Validate and convert a completed draft into an active product, or delete the draft without affecting active products.
+- Keep drafts separate from active product records and exclude them from active product totals.
 - Prevent deletion of a category or unit that is still referenced by products.
 
 ### Product imports
@@ -335,7 +341,8 @@ Core models:
 | `AuthSession` | Hashed session token, expiry, user, and tenant. |
 | `Category` | Tenant-specific product category. |
 | `Unit` | Tenant-specific unit of measure and optional symbol. |
-| `Product` | Product catalog record, including prices and quantity. |
+| `Product` | Active product catalog record, including prices and quantity. |
+| `ProductDraft` | In-progress product data stored as JSON and associated with a tenant and user; not included in active product queries. |
 | `ImportSession` | Uploaded file metadata, workflow state, and row counters. |
 | `ImportRow` | Staged source row, normalized lookup fields, validation errors, and import status. |
 
@@ -361,6 +368,26 @@ The product catalog and importer use these fields:
 | Description | No | Optional. |
 
 Warehouse, supplier, and product-status fields are not part of the current product schema/import mapping.
+
+## Product drafts
+
+The Products page uses one AG Grid to display both active products and unfinished drafts. The grid's **All**, **Active**, and **Drafts** filters change which records are shown. A Status column distinguishes active products from drafts; draft rows are visually differentiated and display a red exclamation indicator when required data is missing or invalid.
+
+Drafts are persisted in the PostgreSQL `ProductDraft` model. Each draft belongs to the authenticated tenant and user and stores its in-progress field values in a JSON `data` field. The frontend loads drafts when the catalog opens and automatically saves inline edits. This allows unfinished work to remain available after a page refresh or a later visit.
+
+To create an active product from a draft, complete the required fields and use **Create** on that row. The server validates the SKU, product name, tenant-owned category and unit, non-negative prices, and non-negative whole-number quantity. The product is created and its draft is deleted in one database transaction. A SKU conflict is reported instead of creating a duplicate product. Barcode and description are optional; duplicate barcodes are allowed. **Delete** removes only the selected draft.
+
+Drafts are not active products: they are not returned by the normal products endpoint and are excluded from active product counts, pagination totals, and inventory operations until finalized.
+
+Required draft fields:
+
+- SKU
+- Product name
+- Category
+- Unit
+- Cost price
+- Selling price
+- Quantity
 
 ## CSV and Excel import
 
@@ -523,6 +550,20 @@ Example product JSON body:
   "quantity": 10
 }
 ```
+
+### Product drafts
+
+All product-draft routes require an authenticated session and trusted origin. Draft reads and mutations are scoped to both the authenticated tenant and user.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/product-drafts` | List the signed-in user's drafts for the current tenant. |
+| POST | `/product-drafts` | Create an empty draft. |
+| PATCH | `/product-drafts/:id` | Save a partial draft-data update. |
+| POST | `/product-drafts/:id/finalize` | Validate the draft, create an active product, and delete the draft transactionally. |
+| DELETE | `/product-drafts/:id` | Delete a draft without changing active products. |
+
+The draft update body contains a `data` object with supported product fields. Draft updates allow incomplete values; full validation occurs when the draft is finalized. Finalization returns a validation error for missing or invalid required values and a conflict response if the SKU already exists.
 
 ### Imports
 
