@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { AgGridReact } from "ag-grid-react";
 import { AllCommunityModule, ModuleRegistry, themeQuartz, type CellValueChangedEvent, type ColDef, type ICellRendererParams } from "ag-grid-community";
 import {
-  createCategory, createProduct, createUnit, deleteCategory, deleteProduct, deleteUnit,
+  createCategory, createUnit, deleteCategory, deleteProduct, deleteUnit,
   getCategories, getProducts, getUnits, updateCategory, updateProduct, updateUnit,
   createProductDraft, getProductDrafts, updateProductDraft, deleteProductDraft, finalizeProductDraft,
   type CatalogCategory, type CatalogProduct, type CatalogUnit, type ProductInput, type ProductDraft, type ProductDraftInput,
