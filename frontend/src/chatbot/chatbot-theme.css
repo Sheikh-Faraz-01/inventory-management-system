@@ -105,6 +105,17 @@
   color-scheme: inherit;
 }
 
+/*
+ * The host app applies a global html.dark textarea/input background (#111).
+ * That selector outranks Tailwind's bg-transparent utilities, creating a
+ * dark rectangle inside the chatbot composer and sidebar search. Override it
+ * only for chatbot controls so they inherit their surrounding surface.
+ */
+html.dark .cb-root textarea,
+html.dark .cb-root .cb-control {
+  background-color: transparent !important;
+}
+
 .cb-root input::placeholder,
 .cb-root textarea::placeholder {
   color: var(--cb-muted);
