@@ -141,7 +141,7 @@ export function Sidebar({
           <Icon name="plus" className="size-[18px] shrink-0 text-[var(--cb-icons)]" />
           <span>{labels.newChat}</span>
         </button>
-        <label className="flex h-10 items-center gap-3 rounded-lg px-3 transition-colors hover:bg-[var(--cb-hover)] focus-within:bg-[var(--cb-surface)]">
+        <label className="flex h-10 items-center gap-3 rounded-lg px-3 transition-colors hover:bg-[var(--cb-hover)] focus-within:bg-[var(--cb-hover)]">
           <Icon name="search" className="size-[17px] shrink-0 text-[var(--cb-icons)]" />
           <span className="sr-only">{labels.searchChats}</span>
           <input
