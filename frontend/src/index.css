@@ -151,3 +151,28 @@ html.dark .draft-cell-invalid {
   color: #fca5a5 !important;
   box-shadow: inset 0 0 0 1px #7f1d1d;
 }
+
+
+/* Draft records share the Products grid but remain visually distinct from active products. */
+.product-draft-row .ag-cell {
+  background-color: #fafafa;
+}
+.product-draft-row.ag-row-hover .ag-cell {
+  background-color: #f3f3f3 !important;
+}
+html.dark .product-draft-row .ag-cell {
+  background-color: #191919 !important;
+}
+html.dark .product-draft-row.ag-row-hover .ag-cell {
+  background-color: #242424 !important;
+}
+.draft-cell-invalid {
+  background: #fff1f2 !important;
+  color: #be123c !important;
+  box-shadow: inset 0 0 0 1px #fda4af;
+}
+html.dark .draft-cell-invalid {
+  background: #351b1b !important;
+  color: #fca5a5 !important;
+  box-shadow: inset 0 0 0 1px #7f1d1d;
+}

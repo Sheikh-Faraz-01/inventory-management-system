@@ -161,9 +161,11 @@ export function deleteProduct(id: string) {
   );
 }
 
+export type ProductDraftInput = Omit<Partial<ProductInput>, "quantity"> & { quantity?: number | null };
+
 export type ProductDraft = {
   id: string;
-  data: Partial<ProductInput>;
+  data: ProductDraftInput;
   createdAt: string;
   updatedAt: string;
 };
@@ -178,7 +180,7 @@ export function createProductDraft() {
   });
 }
 
-export function updateProductDraft(id: string, data: Partial<ProductInput>) {
+export function updateProductDraft(id: string, data: ProductDraftInput) {
   return request<ApiResult<{ draft: ProductDraft }>>(`/product-drafts/${id}`, {
     method: "PATCH",
     body: JSON.stringify({ data }),

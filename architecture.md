@@ -8,7 +8,7 @@ The application has three main parts:
 
 - **Frontend:** React, TypeScript, and Vite. It provides the authenticated workspace, product catalog, and paginated import review interface.
 - **Backend:** Node.js and Express (JavaScript ES modules). It exposes the API, handles authentication, validates requests, processes uploads, and coordinates database operations.
-- **Database:** PostgreSQL accessed through Prisma. It stores tenant accounts, users, sessions, catalog data, and import staging records.
+- **Database:** PostgreSQL accessed through Prisma. It stores tenant accounts, users, sessions, active catalog records, persisted product drafts, and import staging records.
 
 The frontend communicates with the backend through the API base URL configured by `VITE_TENANT_API_URL`. The backend listens on the port configured by `PORT` (5001 in local development).
 
@@ -20,7 +20,7 @@ flowchart TB
     UI["React application<br/>Auth, Catalog, Import Review"]
     API["Express API<br/>/api"]
     Auth["Authentication middleware<br/>Session and tenant context"]
-    Services["API route handlers<br/>Auth, Products, Categories,<br/>Units, Imports"]
+    Services["API route handlers<br/>Auth, Products, Product Drafts,<br/>Categories, Units, Imports"]
     Prisma["Prisma ORM"]
     DB[("PostgreSQL")]
 
@@ -49,14 +49,14 @@ The frontend source is under `frontend/src/`.
 |---|---|
 | `App.tsx` | Main authenticated workspace and navigation between Import and Product Catalog. |
 | `components/AuthScreen.tsx` | Registration and login interface. |
-| `components/CatalogManagement.tsx` | Product, category, and unit management interface. |
+| `components/CatalogManagement.tsx` | Unified Products grid for active products and drafts, plus category and unit management. |
 | `components/ImportReview.tsx` | File upload, paginated row review, save-only editing, and check-then-import interface. |
 | `components/ui/` | Shared interface components, dialogs, alerts, and toast utilities. |
 | `context/AuthContext.tsx` | Current user and authentication state. |
 | `context/ThemeContext.tsx` | Light/dark theme state. |
 | `services/` | Frontend API calls for authentication, catalog resources, and imports. |
 
-The UI uses Tailwind CSS and reusable shadcn-style components. AG Grid is used for the import review table.
+The UI uses Tailwind CSS and reusable shadcn-style components. AG Grid is used for both the import review table and the unified Products grid. The Products grid combines active product records and draft records for display only; they remain separate database models.
 
 The frontend does not hold the complete import dataset. It requests the required page from the API. The active import session ID is kept in browser `localStorage`; saved rows remain in PostgreSQL. Cell edits are saved to the API shortly after they are made without revalidation; rows are only (re)checked on upload and when the user presses Import. Only an edit still inside the short auto-save delay is held in React state.
 
@@ -69,7 +69,8 @@ The backend source is under `backend/src/`.
 | `index.js` | Creates the Express app, configures middleware, mounts API routes, and starts the server. |
 | `middleware/auth.js` | Handles session authentication and trusted-origin checks. |
 | `routes/auth.js` | Business registration, login, current-user lookup, and logout. |
-| `routes/products.js` | Product catalog API operations. |
+| `routes/products.js` | Active product catalog API operations. | 
+| `routes/product-drafts.js` | Create, list, update, finalize, and delete persisted product drafts. |
 | `routes/categories.js` | Category API operations. |
 | `routes/units.js` | Unit-of-measure API operations. |
 | `routes/imports.js` | Upload, staging, validation, review, editing, and commit operations. |
@@ -80,6 +81,7 @@ The API routes are mounted under `/api`:
 
 - `/api/auth`
 - `/api/products`
+- `/api/product-drafts`
 - `/api/categories`
 - `/api/units`
 - `/api/imports`
@@ -113,7 +115,7 @@ sequenceDiagram
 
 The session token is held in an HTTP-only cookie; its hash is stored in the database. Protected requests resolve the authenticated identity on the server. The tenant context must come from this validated session, not from a tenant ID supplied by the browser.
 
-**Tenant isolation rule:** every business-data query and mutation must be scoped to the authenticated `tenantId`. This applies to products, categories, units, import sessions, and staged import rows. New endpoints must preserve this boundary.
+**Tenant isolation rule:** every business-data query and mutation must be scoped to the authenticated `tenantId`. This applies to products, product drafts, categories, units, import sessions, and staged import rows. Product drafts are additionally scoped to the authenticated user. New endpoints must preserve this boundary.
 
 ## 6. Database Model
 
@@ -126,13 +128,50 @@ The Prisma schema is located at `backend/prisma/schema.prisma`.
 | `AuthSession` | Hashed session token, expiry, user, and tenant relationship. |
 | `Category` | Tenant-specific product category. |
 | `Unit` | Tenant-specific unit of measure. |
-| `Product` | Product catalog data, including SKU, prices, and quantity. |
+| `Product` | Active product catalog data, including SKU, prices, and quantity. |
+| `ProductDraft` | In-progress product fields stored as JSON and scoped to tenant and user; excluded from active product queries until finalized. |
 | `ImportSession` | Uploaded file metadata, processing state, and summary counters. |
 | `ImportRow` | Individual staged source row, normalized lookup fields, validation errors, and import status. |
 
 The import models separate the uploaded file's processing session from its individual rows. This allows rows to be queried, edited, validated, and committed without sending the complete dataset to the browser.
 
-## 7. Product Import Flow
+## 7. Product Catalog and Draft Flow
+
+The Products page displays active products and unfinished product drafts in one AG Grid, but the records remain separate in PostgreSQL. The grid provides **All**, **Active**, and **Drafts** filters and a Status column. Draft rows are visually distinct and show a red exclamation indicator when required values are missing or invalid.
+
+```mermaid
+flowchart TD
+    A["User opens Products"] --> B["Load active products"]
+    A --> C["Load user's tenant-scoped drafts"]
+    B --> D["Combine records for grid display"]
+    C --> D
+    D --> E["User edits a draft row"]
+    E --> F["Debounced PATCH /api/product-drafts/:id"]
+    F --> G["Persist draft JSON in ProductDraft"]
+    G --> E
+    D --> H{"Draft action"}
+    H -->|Delete| I["DELETE /api/product-drafts/:id"]
+    H -->|Create| J["POST /api/product-drafts/:id/finalize"]
+    J --> K["Validate required fields and tenant-owned lookups"]
+    K --> L{"Valid and SKU available?"}
+    L -->|No| M["Return validation or conflict error"]
+    M --> D
+    L -->|Yes| N["Transaction: create Product and delete ProductDraft"]
+    N --> O["Refresh active product list and drafts"]
+```
+
+### Draft lifecycle and boundaries
+
+1. **Create:** The frontend calls `POST /api/product-drafts`. The backend creates an empty `ProductDraft` associated with the authenticated tenant and user.
+2. **Load:** `GET /api/product-drafts` returns the current user's drafts for the current tenant. The frontend loads these alongside the normal paginated active product list.
+3. **Edit:** Draft fields are edited inline in the Products grid. Changes are saved with a short debounce through `PATCH /api/product-drafts/:id`; incomplete values are allowed while the user is working.
+4. **Validate and finalize:** `POST /api/product-drafts/:id/finalize` performs server-side validation of SKU, name, category, unit, prices, and quantity. Category and unit must belong to the same tenant. The server creates the active Product and deletes the ProductDraft in one transaction. A duplicate SKU returns a conflict instead of creating a duplicate.
+5. **Delete:** `DELETE /api/product-drafts/:id` removes only the draft.
+6. **Refresh:** Draft data remains in PostgreSQL and is loaded again when the Products page is reopened.
+
+Barcode and description are optional; duplicate barcodes are allowed. Drafts are not active products and must not be included in active product counts, normal product API results, or inventory calculations. Only finalization moves the data into the active Product model.
+
+## 8. Product Import Flow
 
 Import is a staged workflow: uploaded data is not immediately inserted into the product catalog.
 
@@ -173,7 +212,7 @@ flowchart TD
 
 The browser does not load the entire import into memory for review. Parsing and staging are incremental, but the uploaded file itself is buffered in backend memory by Multer. The 50 MB limit therefore remains an operational constraint and should be considered when deploying or increasing upload limits.
 
-## 8. Environment and Local Communication
+## 9. Environment and Local Communication
 
 The frontend and backend are configured independently.
 
@@ -195,7 +234,7 @@ VITE_TENANT_API_URL=http://localhost:5001/api
 - `CLIENT_URL` is the allowed frontend origin for credentialed browser requests and must match the frontend origin.
 - `VITE_TENANT_API_URL` is the single frontend base URL for authentication, catalog, and import API calls. It includes the `/api` suffix.
 
-## 9. Key Design Principles
+## 10. Key Design Principles
 
 - **Tenant isolation:** business data is accessed within the authenticated tenant context.
 - **Database-backed staging:** imported rows are stored in PostgreSQL, not kept entirely in browser memory.
@@ -203,8 +242,9 @@ VITE_TENANT_API_URL=http://localhost:5001/api
 - **Incremental processing:** parsing and staging use row iteration and database batches.
 - **Recoverable saved work:** staged rows save as they are edited (without revalidation) and can be loaded again using the active import session ID.
 - **Two-point validation:** rows are checked on upload and again when the user presses Import; a partial import keeps invalid rows staged.
+- **Draft separation:** unfinished product drafts are persisted separately from active products and become active only after server-side validation and transactional finalization.
 
-## 10. Areas for Continued Review
+## 11. Areas for Continued Review
 
 The following are useful areas for ongoing engineering review as the application evolves:
 

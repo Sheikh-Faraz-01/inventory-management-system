@@ -1034,7 +1034,7 @@ export default function ImportReview() {
                   aria-pressed={showOptionalColumns}
                   onClick={() => setShowOptionalColumns((visible) => !visible)}
                 >
-                  {showOptionalColumns ? "Hide extra columns" : "More columns"}
+                  {showOptionalColumns ? "Hide optional columns" : "Show optional columns"}
                 </Button>
               </div>
             </div>
@@ -1097,11 +1097,6 @@ export default function ImportReview() {
             )}
           </div>
 
-          <p className="text-xs text-slate-400 dark:text-slate-500">
-            {session
-              ? "Imported rows are locked. Starting another import discards this review session, but products already added to your catalog stay."
-              : "Only the required columns are checked before import. Category and Unit must match options in your catalog."}
-          </p>
         </div>
       </div>
 
