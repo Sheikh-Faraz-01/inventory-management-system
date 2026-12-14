@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { AgGridReact } from "ag-grid-react";
+import { AllCommunityModule, ModuleRegistry, themeQuartz, type CellValueChangedEvent, type ColDef, type ICellRendererParams } from "ag-grid-community";
 import {
   createCategory, createProduct, createUnit, deleteCategory, deleteProduct, deleteUnit,
   getCategories, getProducts, getUnits, updateCategory, updateProduct, updateUnit,
@@ -10,6 +12,9 @@ import { Badge } from "./ui/badge";
 import { useToast } from "./ui/toaster";
 import { Dialog } from "./ui/dialog";
 import { AlertDialog } from "./ui/alert-dialog";
+import { useTheme } from "../context/ThemeContext";
+
+ModuleRegistry.registerModules([AllCommunityModule]);
 
 type Section = "products" | "categories" | "units";
 const emptyProduct: ProductInput = {
@@ -18,6 +23,16 @@ const emptyProduct: ProductInput = {
 };
 
 export default function CatalogManagement() {
+  const { theme } = useTheme();
+  const gridTheme = useMemo(() => themeQuartz.withParams(theme === "dark" ? {
+    backgroundColor: "#111111", foregroundColor: "#eeeeee", borderColor: "#303030",
+    headerBackgroundColor: "#1b1b1b", oddRowBackgroundColor: "#151515",
+    rowHoverColor: "#202020", accentColor: "#d4d4d4", browserColorScheme: "dark",
+  } : {
+    backgroundColor: "#ffffff", foregroundColor: "#171717", borderColor: "#e5e5e5",
+    headerBackgroundColor: "#fafafa", oddRowBackgroundColor: "#ffffff",
+    rowHoverColor: "#f5f5f5", accentColor: "#171717", browserColorScheme: "light",
+  }), [theme]);
   const [section, setSection] = useState<Section>("products");
   const [categories, setCategories] = useState<CatalogCategory[]>([]);
   const [units, setUnits] = useState<CatalogUnit[]>([]);
@@ -29,6 +44,10 @@ export default function CatalogManagement() {
   const [catalogSearch, setCatalogSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [productSaveState, setProductSaveState] = useState<Record<string, "saving" | "error">>({});
+  const productDrafts = useRef<Record<string, Partial<ProductInput>>>({});
+  const productSaveTimers = useRef<Record<string, number>>({});
+  const productSaveInFlight = useRef<Record<string, boolean>>({});
   const [showProductForm, setShowProductForm] = useState(false);
   const [showCategoryDialog, setShowCategoryDialog] = useState(false);
   const [showUnitDialog, setShowUnitDialog] = useState(false);
@@ -81,6 +100,101 @@ export default function CatalogManagement() {
     }, 250);
     return () => window.clearTimeout(handle);
   }, [search, page, loadProducts]);
+
+  const flushProductDraft = useCallback(async function flushProductDraft(productId: string) {
+    const patch = productDrafts.current[productId];
+    if (!patch || productSaveInFlight.current[productId]) return;
+    productSaveInFlight.current[productId] = true;
+    const snapshot = { ...patch };
+    setProductSaveState((current) => ({ ...current, [productId]: "saving" }));
+    try {
+      const result = await updateProduct(productId, snapshot);
+      if (productDrafts.current[productId] === patch) {
+        delete productDrafts.current[productId];
+        setProducts((current) => current.map((product) => product.id === productId ? result.product : product));
+        setProductSaveState((current) => { const next = { ...current }; delete next[productId]; return next; });
+      } else {
+        const remaining = productDrafts.current[productId];
+        if (remaining) {
+          productDrafts.current[productId] = remaining;
+          setProducts((current) => current.map((product) => product.id === productId ? { ...result.product, ...remaining,
+            category: categories.find((item) => item.id === (remaining.categoryId ?? result.product.categoryId)) ?? result.product.category,
+            unit: units.find((item) => item.id === (remaining.unitId ?? result.product.unitId)) ?? result.product.unit,
+          } : product));
+        }
+      }
+    } catch (error) {
+      setProductSaveState((current) => ({ ...current, [productId]: "error" }));
+      notifyError(error);
+    } finally {
+      productSaveInFlight.current[productId] = false;
+      if (productDrafts.current[productId] && productDrafts.current[productId] !== snapshot) {
+        void flushProductDraft(productId);
+      }
+    }
+  }, [categories, units]);
+  
+  function handleProductCellChanged(event: CellValueChangedEvent<CatalogProduct>) {
+    const field = event.colDef.field;
+    if (!field || !event.data || event.newValue === event.oldValue) return;
+    const productId = event.data.id;
+    const value = field === "quantity" ? Number(event.newValue) : event.newValue;
+    productDrafts.current[productId] = { ...productDrafts.current[productId], [field]: value };
+    setProducts((current) => current.map((product) => {
+      if (product.id !== productId) return product;
+      if (field === "categoryId") {
+        const category = categories.find((item) => item.id === value);
+        return { ...product, categoryId: String(value), category: category ?? product.category };
+      }
+      if (field === "unitId") {
+        const unit = units.find((item) => item.id === value);
+        return { ...product, unitId: String(value), unit: unit ?? product.unit };
+      }
+      return { ...product, [field]: value } as CatalogProduct;
+    }));
+    setProductSaveState((current) => ({ ...current, [productId]: "saving" }));
+    if (productSaveTimers.current[productId]) window.clearTimeout(productSaveTimers.current[productId]);
+    productSaveTimers.current[productId] = window.setTimeout(() => {
+      delete productSaveTimers.current[productId];
+      void flushProductDraft(productId);
+    }, 500);
+  }
+
+  const productColumnDefs = useMemo<ColDef<CatalogProduct>[]>(() => {
+    const lookupFormatter = (items: { id: string; name: string }[]) =>
+      (params: { value: string }) => items.find((item) => item.id === params.value)?.name ?? "";
+    return [
+      { field: "sku", headerName: "SKU", minWidth: 120, width: 135, editable: true },
+      { field: "name", headerName: "Product", minWidth: 170, flex: 1, editable: true },
+      { field: "barcode", headerName: "Barcode", minWidth: 130, editable: true, valueFormatter: (params) => params.value ?? "" },
+      { field: "categoryId", headerName: "Category", minWidth: 145, editable: true,
+        cellEditor: "agSelectCellEditor", cellEditorParams: { values: categories.map((item) => item.id) },
+        valueFormatter: lookupFormatter(categories) },
+      { field: "unitId", headerName: "Unit", minWidth: 120, editable: true,
+        cellEditor: "agSelectCellEditor", cellEditorParams: { values: units.map((item) => item.id) },
+        valueFormatter: lookupFormatter(units) },
+      { field: "quantity", headerName: "Stock", minWidth: 105, width: 110, editable: true, cellDataType: "number" },
+      { field: "costPrice", headerName: "Cost price", minWidth: 125, editable: true },
+      { field: "sellingPrice", headerName: "Selling price", minWidth: 135, editable: true },
+      { field: "description", headerName: "Description", minWidth: 180, editable: true, valueFormatter: (params) => params.value ?? "" },
+      { headerName: "Save status", minWidth: 125, width: 130, editable: false,
+        cellRenderer: (params: ICellRendererParams<CatalogProduct>) => {
+          const state = params.data ? productSaveState[params.data.id] : undefined;
+          if (state === "saving") return <span className="text-xs text-neutral-500">Saving…</span>;
+          if (state === "error") return <span className="text-xs font-medium text-red-600 dark:text-red-400">Save failed · edit to retry</span>;
+          return <span className="text-xs text-emerald-700 dark:text-emerald-400">Saved</span>;
+        } },
+      { headerName: "Actions", minWidth: 150, width: 155, pinned: "right", editable: false,
+        cellRenderer: (params: ICellRendererParams<CatalogProduct>) => {
+          const product = params.data;
+          if (!product) return null;
+          return <div className="flex h-full items-center gap-1">
+            <Button size="sm" variant="ghost" onClick={() => setSelectedProduct(product)}>Details</Button>
+            <Button size="sm" variant="ghost" onClick={() => removeProduct(product.id)}>Delete</Button>
+          </div>;
+        } },
+    ];
+  }, [categories, units, productSaveState]);
 
   const startNewProduct = () => {
     setEditingProduct(null);
@@ -247,57 +361,25 @@ export default function CatalogManagement() {
         {loading ? (
           <div className="py-14 text-center text-sm text-neutral-500">Loading products…</div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] table-fixed text-left text-sm">
-                <colgroup>
-                  <col className="w-[14%]" />
-                  <col className="w-[22%]" />
-                  <col className="w-[15%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[14%]" />
-                  <col className="w-[15%]" />
-                </colgroup>
-                <thead className="bg-neutral-50 text-[11px] uppercase tracking-wide text-neutral-500 dark:bg-neutral-900">
-                  <tr>
-                    {["SKU", "Product", "Category", "Unit", "Stock", "Selling price", "Actions"].map((heading) => (
-                      <th key={heading} className="h-11 border-b border-neutral-200 px-3 py-2 font-semibold dark:border-neutral-800">{heading}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                  {products.map((product) => (
-                    <tr key={product.id} className="transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-900/80">
-                      <td className="h-12 whitespace-nowrap px-3 py-2 font-mono text-xs text-neutral-500">{product.sku}</td>
-                      <td className="h-12 max-w-[220px] px-3 py-2">
-                        <p className="truncate font-medium text-neutral-900 dark:text-neutral-100">{product.name}</p>
-                        {product.barcode && <p className="mt-0.5 truncate text-[11px] text-neutral-500">Barcode: {product.barcode}</p>}
-                      </td>
-                      <td className="h-12 max-w-[150px] truncate px-3 py-2 text-neutral-600 dark:text-neutral-300">{product.category.name}</td>
-                      <td className="h-12 whitespace-nowrap px-3 py-2 text-neutral-600 dark:text-neutral-300">{product.unit.name}</td>
-                      <td className="h-12 whitespace-nowrap px-3 py-2 tabular-nums text-neutral-700 dark:text-neutral-200">{product.quantity.toLocaleString()}</td>
-                      <td className="h-12 whitespace-nowrap px-3 py-2 tabular-nums text-neutral-700 dark:text-neutral-200">{product.sellingPrice}</td>
-                      <td className="h-12 whitespace-nowrap px-3 py-2">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button size="sm" variant="ghost" onClick={() => setSelectedProduct(product)}>Details</Button>
-                          <Button size="sm" variant="outline" onClick={() => startEditProduct(product)}>Edit</Button>
-                          <Button size="sm" variant="ghost" onClick={() => removeProduct(product.id)}>Delete</Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {!products.length && (
-                    <tr><td colSpan={7} className="px-4 py-12 text-center">
-                      <p className="text-sm font-medium text-neutral-800 dark:text-neutral-100">{search ? "No matching products" : "Your catalogue is empty"}</p>
-                      <p className="mt-1 text-xs text-neutral-500">{search ? "Try a different SKU, barcode, or product name." : "Add your first product to start managing stock."}</p>
-                      {!search && <Button size="sm" className="mt-4" onClick={startNewProduct}>Add product</Button>}
-                    </td></tr>
-                  )}
-                </tbody>
-              </table>
+          <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
+            <div className="inventory-grid inventory-grid-compact">
+              <AgGridReact<CatalogProduct>
+                theme={gridTheme}
+                rowData={products}
+                columnDefs={productColumnDefs}
+                defaultColDef={{ resizable: true, sortable: true, suppressMovable: true, minWidth: 100, wrapHeaderText: true, autoHeaderHeight: true }}
+                rowHeight={44}
+                headerHeight={42}
+                getRowId={(params) => params.data.id}
+                singleClickEdit
+                stopEditingWhenCellsLoseFocus
+                onCellValueChanged={handleProductCellChanged}
+                alwaysShowHorizontalScroll
+                suppressHorizontalScroll={false}
+                overlayNoRowsTemplate={search ? "No matching products." : "Your catalogue is empty. Add your first product to get started."}
+              />
             </div>
-            <div className="flex flex-col justify-between gap-3 border-t border-neutral-100 px-3 py-2.5 dark:border-neutral-800 sm:flex-row sm:items-center">
+            <div className="flex flex-col justify-between gap-3 border-t border-neutral-100 px-4 py-3 dark:border-neutral-800 sm:flex-row sm:items-center">
               <p className="text-xs text-neutral-500">Showing {products.length} of {total.toLocaleString()} products · Page {page} of {totalPages}</p>
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Previous</Button>
