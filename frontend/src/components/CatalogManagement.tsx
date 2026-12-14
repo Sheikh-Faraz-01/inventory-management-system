@@ -205,6 +205,9 @@ export default function CatalogManagement() {
       toast({ title: "Set up your catalogue first", description: "Add at least one category and one unit before creating a product.", variant: "error" });
       return;
     }
+    setSearch("");
+    setPage(1);
+    setSelectedProductIds([]);
     setNewProductDraft({ ...emptyProduct, categoryId: categories[0].id, unitId: units[0].id });
   };
 
