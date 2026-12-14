@@ -419,16 +419,6 @@ export default function CatalogManagement() {
 
   return (
     <section>
-      <div className="mb-5 flex flex-col justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-neutral-500">Business catalogue</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-950 dark:text-white">Products & settings</h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">Manage your products, categories, and measurement units.</p>
-        </div>
-        {section === "products" && <span className="text-xs text-neutral-500">Products and unfinished drafts</span>}
-        {section === "categories" && <Button onClick={() => { setEditingCatalog(null); setCategoryName(""); setShowCategoryDialog(true); }}>Add category</Button>}
-        {section === "units" && <Button onClick={() => { setEditingCatalog(null); setUnitName(""); setUnitSymbol(""); setShowUnitDialog(true); }}>Add unit</Button>}
-      </div>
 
       <div className="mb-4 flex w-full flex-wrap gap-1 rounded-lg border border-neutral-200 bg-neutral-100/80 p-1 dark:border-neutral-800 dark:bg-neutral-900 sm:w-fit">
         {tabs.map((tab) => <button key={tab.id} onClick={() => setSection(tab.id)} className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${section === tab.id ? "bg-white text-slate-950 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-slate-500 hover:bg-white/70 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"}`}>{tab.label}</button>)}
@@ -436,23 +426,47 @@ export default function CatalogManagement() {
 
 
       {section === "products" && <>
-        <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <Input className="sm:max-w-sm" placeholder="Search by SKU, barcode, or product name..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center rounded-lg border border-neutral-200 bg-neutral-100 p-0.5 dark:border-neutral-800 dark:bg-neutral-900">
-              {(["all", "active", "drafts"] as ProductView[]).map((view) => (
-                <button key={view} type="button" onClick={() => setProductView(view)} className={`rounded-md px-2.5 py-1.5 text-xs font-medium capitalize transition ${productView === view ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"}`}>{view === "all" ? "All" : view === "active" ? "Active" : "Drafts"}</button>
-              ))}
+        <div className="mb-4 space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <Input className="sm:max-w-sm" placeholder="Search by SKU, barcode, or product name..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                <span>View</span>
+                <select
+                  value={productView}
+                  onChange={(event) => setProductView(event.target.value as ProductView)}
+                  className="h-9 min-w-32 rounded-md border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-900 outline-none transition focus:border-neutral-400 focus:ring-2 focus:ring-neutral-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:focus:border-neutral-500 dark:focus:ring-neutral-800"
+                  aria-label="Filter products by status"
+                >
+                  <option value="all">All products</option>
+                  <option value="active">Active only</option>
+                  <option value="drafts">Drafts only</option>
+                </select>
+              </label>
+              <Button size="sm" onClick={() => void addProductDraft()} disabled={creatingDraft}>
+                {creatingDraft ? "Adding…" : "Add product draft"}
+              </Button>
+              {selectedProductIds.length > 0 && (
+                <Button size="sm" variant="destructive" onClick={removeSelectedProducts}>
+                  Delete selected ({selectedProductIds.length})
+                </Button>
+              )}
             </div>
-            <Button size="sm" onClick={() => void addProductDraft()} disabled={creatingDraft}>{creatingDraft ? "Adding…" : "Add product draft"}</Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-neutral-950">
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">Active products</span>
+              <span className="text-sm font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">{total.toLocaleString()}</span>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-neutral-950">
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">Drafts</span>
+              <span className="text-sm font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">{drafts.length.toLocaleString()}</span>
+            </div>
             {selectedProductIds.length > 0 && (
-              <>
-                <span className="text-xs text-neutral-500">{selectedProductIds.length} selected</span>
-                <Button size="sm" variant="destructive" onClick={removeSelectedProducts}>Delete selected</Button>
-              </>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400" aria-live="polite">
+                {selectedProductIds.length} active {selectedProductIds.length === 1 ? "product" : "products"} selected
+              </span>
             )}
-            <Badge variant="muted">{total.toLocaleString()} products</Badge>
-            {drafts.length > 0 && <Badge variant="muted">{drafts.length} drafts</Badge>}
           </div>
         </div>
 
@@ -503,25 +517,105 @@ export default function CatalogManagement() {
       </>}
 
       {section === "categories" && <div className="w-full">
-        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Your categories</p>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">Search and maintain the groups used by your products.</p>
-          </div>
-          <Input className="sm:max-w-xs" placeholder="Search categories…" value={catalogSearch} onChange={(event) => setCatalogSearch(event.target.value)} />
+        
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row justify-end">
+          <Button 
+            size="sm" 
+            onClick={() => { setEditingCatalog(null); setCategoryName(""); setShowCategoryDialog(true); }}
+          >
+            Add category
+          </Button>
+          <Input 
+            className="sm:max-w-xs" 
+            placeholder="Search categories…" 
+            value={catalogSearch} 
+            onChange={(event) => setCatalogSearch(event.target.value)} 
+          />
         </div>
-        <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-950"><div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Product categories</h3><p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">Organize products into easy-to-manage groups.</p></div><Badge variant="muted">{categories.length} {categories.length === 1 ? "category" : "categories"}</Badge></div><div className="divide-y divide-slate-100 dark:divide-neutral-800">{categories.filter((c) => c.name.toLowerCase().includes(catalogSearch.trim().toLowerCase())).map((c) => <div key={c.id} className="group flex w-full items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-slate-50 dark:hover:bg-neutral-800/80"><span className="text-sm font-medium text-slate-800 dark:text-neutral-100">{c.name}</span><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditingCatalog({ id: c.id, kind: "category", name: c.name, symbol: "" }); setCategoryName(c.name); setShowCategoryDialog(true); }}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeCatalog("category", c.id)}>Delete</Button></div></div>)}{!categories.length && <div className="px-6 py-14 text-center"><p className="text-sm font-medium text-slate-800 dark:text-neutral-100">No categories yet</p><p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">Add your first category to organize products.</p></div>}</div>
+
+
+        <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
+          
+          <div className="">
+              <Badge variant="muted">{categories.length} {categories.length === 1 ? "category" : "categories"}</Badge>
+          </div>
+
+            <div className="flex items-center gap-2">
+              </div>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-neutral-800">
+                {categories.filter((c) => c.name.toLowerCase().includes(catalogSearch.trim().toLowerCase())).map((c) => 
+                  <div key={c.id} className="group flex w-full items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-slate-50 dark:hover:bg-neutral-800/80">
+                    <span className="text-sm font-medium text-slate-800 dark:text-neutral-100">{c.name}</span>
+                    <div className="flex gap-1">
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        onClick={() => { setEditingCatalog({ id: c.id, kind: "category", name: c.name, symbol: "" }); setCategoryName(c.name); setShowCategoryDialog(true); }}
+                      >
+                        Edit
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="ghost" 
+                        onClick={() => void removeCatalog("category", c.id)}
+                      >
+                        Delete
+                      </Button>
+                      </div>
+                      </div>
+                    )}{!categories.length && 
+                      <div className="px-6 py-14 text-center">
+                        <p className="text-sm font-medium text-slate-800 dark:text-neutral-100">No categories yet</p>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">Add your first category to organize products.</p>
+                        </div>
+                    }
+          </div>
       </div></div>}
 
       {section === "units" && <div className="w-full">
-        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center justify-end">
           <div>
-            <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Your measurement units</p>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">Search and maintain the units used to track stock.</p>
           </div>
+          <Button size="sm" onClick={() => { setEditingCatalog(null); setUnitName(""); setUnitSymbol(""); setShowUnitDialog(true); }}>
+            Add unit
+          </Button>
           <Input className="sm:max-w-xs" placeholder="Search units…" value={catalogSearch} onChange={(event) => setCatalogSearch(event.target.value)} />
         </div>
-        <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-950"><div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Measurement units</h3><p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">Define how product quantities are measured.</p></div><Badge variant="muted">{units.length} {units.length === 1 ? "unit" : "units"}</Badge></div><div className="divide-y divide-slate-100 dark:divide-neutral-800">{units.filter((u) => u.name.toLowerCase().includes(catalogSearch.trim().toLowerCase()) || (u.symbol ?? "").toLowerCase().includes(catalogSearch.trim().toLowerCase())).map((u) => <div key={u.id} className="group flex w-full items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-slate-50 dark:hover:bg-neutral-800/80"><div><span className="text-sm font-medium text-slate-800 dark:text-neutral-100">{u.name}</span>{u.symbol && <span className="ml-2 rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-neutral-800 dark:text-neutral-300">{u.symbol}</span>}</div><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditingCatalog({ id: u.id, kind: "unit", name: u.name, symbol: u.symbol ?? "" }); setUnitName(u.name); setUnitSymbol(u.symbol ?? ""); setShowUnitDialog(true); }}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void removeCatalog("unit", u.id)}>Delete</Button></div></div>)}{!units.length && <div className="px-6 py-14 text-center"><p className="text-sm font-medium text-slate-800 dark:text-neutral-100">No units yet</p><p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">Add a measurement unit to define product quantities.</p></div>}</div>
+
+    <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
+      <div>
+          <Badge variant="muted">{units.length} {units.length === 1 ? "unit" : "units"}</Badge>
+      </div>
+
+        <div className="flex items-center gap-2">
+        </div>
+
+        </div>
+
+        <div className="divide-y divide-slate-100 dark:divide-neutral-800">
+          {units.filter((u) => u.name.toLowerCase().includes(catalogSearch.trim().toLowerCase()) || (u.symbol ?? "").toLowerCase().includes(catalogSearch.trim().toLowerCase())).map((u) => 
+          <div key={u.id} className="group flex w-full items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-slate-50 dark:hover:bg-neutral-800/80">
+            <div>
+              <span className="text-sm font-medium text-slate-800 dark:text-neutral-100">{u.name}</span>
+              {u.symbol && <span className="ml-2 rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-neutral-800 dark:text-neutral-300">{u.symbol}</span>}
+            </div>
+            
+            <div className="flex gap-1">
+              <Button size="sm" variant="outline" onClick={() => { setEditingCatalog({ id: u.id, kind: "unit", name: u.name, symbol: u.symbol ?? "" }); setUnitName(u.name); setUnitSymbol(u.symbol ?? ""); setShowUnitDialog(true); }}>Edit</Button>
+              <Button size="sm" variant="ghost" onClick={() => void removeCatalog("unit", u.id)}>Delete</Button>
+              </div>
+            </div>)}
+            
+            {!units.length &&
+              <div className="px-6 py-14 text-center">
+                <p className="text-sm font-medium text-slate-800 dark:text-neutral-100">No units yet</p>
+                <p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">Add a measurement unit to define product quantities.</p>
+              </div>}
+            </div>
+
       </div></div>}
       <Dialog open={showCategoryDialog} onOpenChange={setShowCategoryDialog} title={editingCatalog?.kind === "category" ? "Edit category" : "Add category"} description="A category name is required. Use a clear name to organize related products.">
         <form onSubmit={submitCategory} className="space-y-4">
