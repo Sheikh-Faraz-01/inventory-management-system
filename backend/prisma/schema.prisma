@@ -17,6 +17,7 @@ model Tenant {
   importRows   ImportRow[]
   imports      ImportSession[]
   products     Product[]
+  productDrafts ProductDraft[]
   units        Unit[]
   users        User[]
 }
@@ -31,6 +32,7 @@ model User {
   updatedAt    DateTime      @updatedAt
   role         String        @default("OWNER")
   sessions     AuthSession[]
+  productDrafts ProductDraft[]
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, id])
@@ -100,6 +102,19 @@ model Product {
   unit         Unit     @relation(fields: [tenantId, unitId], references: [tenantId, id])
 
   @@index([tenantId, name])
+}
+
+model ProductDraft {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, userId, updatedAt])
 }
 
 model ImportSession {

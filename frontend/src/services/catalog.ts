@@ -160,3 +160,39 @@ export function deleteProduct(id: string) {
     { method: "DELETE" },
   );
 }
+
+export type ProductDraft = {
+  id: string;
+  data: Partial<ProductInput>;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export function getProductDrafts() {
+  return request<ApiResult<{ drafts: ProductDraft[] }>>("/product-drafts");
+}
+
+export function createProductDraft() {
+  return request<ApiResult<{ draft: ProductDraft }>>("/product-drafts", {
+    method: "POST",
+  });
+}
+
+export function updateProductDraft(id: string, data: Partial<ProductInput>) {
+  return request<ApiResult<{ draft: ProductDraft }>>(`/product-drafts/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ data }),
+  });
+}
+
+export function deleteProductDraft(id: string) {
+  return request<ApiResult<{ message: string }>>(`/product-drafts/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export function finalizeProductDraft(id: string) {
+  return request<ApiResult<{ product: CatalogProduct }>>(`/product-drafts/${id}/finalize`, {
+    method: "POST",
+  });
+}
