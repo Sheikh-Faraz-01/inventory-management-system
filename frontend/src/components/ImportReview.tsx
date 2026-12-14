@@ -444,28 +444,29 @@ export default function ImportReview() {
             ["INVALID", "DUPLICATE", "FAILED"].includes(data.status) ||
             countFieldIssues(data.fieldErrors) > 0;
 
-          if (hasError) {
-            return (
-              <span
-                className="inline-flex h-full items-center justify-center text-red-600 dark:text-red-400"
-                title="This row has an error"
-                aria-label={`Row ${data.rowNumber} has an error`}
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  className="size-[17px]"
+          return (
+            <span className="inline-flex h-full items-center gap-1.5">
+              {hasError && (
+                <span
+                  className="inline-flex items-center justify-center text-red-600 dark:text-red-400"
+                  title="This row has an error"
+                  aria-label={`Row ${data.rowNumber} has an error`}
                 >
-                  <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.8" />
-                  <path d="M10 5.5v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                  <circle cx="10" cy="13.5" r="1" fill="currentColor" />
-                </svg>
-              </span>
-            );
-          }
-
-          return <span className="inline-flex h-full items-center">{data.rowNumber}</span>;
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    className="size-3.5"
+                  >
+                    <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.8" />
+                    <path d="M10 5.5v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                    <circle cx="10" cy="13.5" r="1" fill="currentColor" />
+                  </svg>
+                </span>
+              )}
+              <span>{data.rowNumber}</span>
+            </span>
+          );
         },
       },
       fieldColumn("sku", "SKU", 112),
