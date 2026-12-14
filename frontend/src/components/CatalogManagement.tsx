@@ -4,9 +4,9 @@ import { AllCommunityModule, ModuleRegistry, themeQuartz, type CellValueChangedE
 import {
   createCategory, createProduct, createUnit, deleteCategory, deleteProduct, deleteUnit,
   getCategories, getProducts, getUnits, updateCategory, updateProduct, updateUnit,
-  type CatalogCategory, type CatalogProduct, type CatalogUnit, type ProductInput,
+  createProductDraft, getProductDrafts, updateProductDraft, deleteProductDraft, finalizeProductDraft,
+  type CatalogCategory, type CatalogProduct, type CatalogUnit, type ProductInput, type ProductDraft,
 } from "../services/catalog";
-import ProductDraftManager from "./ProductDraftManager";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
@@ -18,6 +18,33 @@ import { useTheme } from "../context/ThemeContext";
 ModuleRegistry.registerModules([AllCommunityModule]);
 
 type Section = "products" | "categories" | "units";
+type ProductView = "all" | "active" | "drafts";
+type DraftGridRow = {
+  id: string;
+  rowType: "draft";
+  sku: string;
+  barcode: string;
+  name: string;
+  description: string;
+  categoryId: string;
+  unitId: string;
+  costPrice: string;
+  sellingPrice: string;
+  quantity: number | null;
+  category: CatalogCategory;
+  unit: CatalogUnit;
+};
+type ProductGridRow = (CatalogProduct & { rowType: "product" }) | DraftGridRow;
+
+const validMoney = (value: unknown) => typeof value === "string" && /^\\d{1,10}(\\.\\d{1,2})?$/.test(value.trim());
+const fieldIsInvalid = (field: keyof ProductInput, value: unknown) => {
+  if (field === "quantity") return value === null || value === undefined || value === "" || !Number.isSafeInteger(Number(value)) || Number(value) < 0;
+  if (field === "costPrice" || field === "sellingPrice") return !validMoney(value);
+  return !String(value ?? "").trim();
+};
+const draftIsInvalid = (row: DraftGridRow) =>
+  (["sku", "name", "categoryId", "unitId", "costPrice", "sellingPrice", "quantity"] as (keyof ProductInput)[])
+    .some((field) => fieldIsInvalid(field, row[field]));
 
 
 export default function CatalogManagement() {
@@ -35,6 +62,14 @@ export default function CatalogManagement() {
   const [categories, setCategories] = useState<CatalogCategory[]>([]);
   const [units, setUnits] = useState<CatalogUnit[]>([]);
   const [products, setProducts] = useState<CatalogProduct[]>([]);
+  const [drafts, setDrafts] = useState<ProductDraft[]>([]);
+  const [productView, setProductView] = useState<ProductView>("all");
+  const [creatingDraft, setCreatingDraft] = useState(false);
+  const [finalizingDraftIds, setFinalizingDraftIds] = useState<string[]>([]);
+  const [draftSaveState, setDraftSaveState] = useState<Record<string, "saving" | "error">>({});
+  const draftPending = useRef<Record<string, Partial<ProductInput>>>({});
+  const draftTimers = useRef<Record<string, number>>({});
+  const draftInFlight = useRef<Record<string, boolean>>({});
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -49,8 +84,6 @@ export default function CatalogManagement() {
   const productSaveInFlight = useRef<Record<string, boolean>>({});
   const [showCategoryDialog, setShowCategoryDialog] = useState(false);
   const [showUnitDialog, setShowUnitDialog] = useState(false);
-  const [newProductDraft, setNewProductDraft] = useState<ProductInput | null>(null);
-  const [creatingProduct, setCreatingProduct] = useState(false);
   const [categoryName, setCategoryName] = useState("");
   const [unitName, setUnitName] = useState("");
   const [unitSymbol, setUnitSymbol] = useState("");
@@ -71,6 +104,12 @@ export default function CatalogManagement() {
     setUnits(unitResult.units);
   }, []);
 
+
+  const loadDrafts = useCallback(async () => {
+    const result = await getProductDrafts();
+    setDrafts(result.drafts);
+  }, []);
+
   const loadProducts = useCallback(async () => {
     const result = await getProducts({ page, pageSize: 10, search });
     setProducts(result.products);
@@ -81,13 +120,13 @@ export default function CatalogManagement() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      await Promise.all([loadLookups(), loadProducts()]);
+      await Promise.all([loadLookups(), loadProducts(), loadDrafts()]);
     } catch (error) {
       notifyError(error);
     } finally {
       setLoading(false);
     }
-  }, [loadLookups, loadProducts]);
+  }, [loadLookups, loadProducts, loadDrafts]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -131,16 +170,87 @@ export default function CatalogManagement() {
     }
   }, [categories, units]);
   
-  function handleProductCellChanged(event: CellValueChangedEvent<CatalogProduct>) {
-    const field = event.colDef.field;
+
+  const flushProductDraft = useCallback(async function flushProductDraft(productId: string) {
+    const patch = productDrafts.current[productId];
+    if (!patch || productSaveInFlight.current[productId]) return;
+    productSaveInFlight.current[productId] = true;
+    const snapshot = { ...patch };
+    setProductSaveState((current) => ({ ...current, [productId]: "saving" }));
+    try {
+      const result = await updateProduct(productId, snapshot);
+      if (productDrafts.current[productId] === patch) {
+        delete productDrafts.current[productId];
+        setProducts((current) => current.map((product) => product.id === productId ? result.product : product));
+        setProductSaveState((current) => { const next = { ...current }; delete next[productId]; return next; });
+      }
+    } catch (error) {
+      setProductSaveState((current) => ({ ...current, [productId]: "error" }));
+      notifyError(error);
+    } finally {
+      productSaveInFlight.current[productId] = false;
+      if (productDrafts.current[productId] && productDrafts.current[productId] !== patch) void flushProductDraft(productId);
+    }
+  }, []);
+
+  const flushDraft = useCallback(async function flushDraft(id: string) {
+    const patch = draftPending.current[id];
+    if (!patch || draftInFlight.current[id]) return;
+    draftInFlight.current[id] = true;
+    const snapshot = { ...patch };
+    setDraftSaveState((current) => ({ ...current, [id]: "saving" }));
+    try {
+      const result = await updateProductDraft(id, snapshot);
+      if (draftPending.current[id] === patch) {
+        delete draftPending.current[id];
+        setDrafts((current) => current.map((draft) => draft.id === id ? result.draft : draft));
+        setDraftSaveState((current) => { const next = { ...current }; delete next[id]; return next; });
+      }
+    } catch (error) {
+      setDraftSaveState((current) => ({ ...current, [id]: "error" }));
+      notifyError(error);
+    } finally {
+      draftInFlight.current[id] = false;
+      if (draftPending.current[id] && draftPending.current[id] !== patch) void flushDraft(id);
+    }
+  }, []);
+
+  const draftRows = useMemo<DraftGridRow[]>(() => drafts.map((draft) => {
+    const data = { ...draft.data, ...draftPending.current[draft.id] };
+    return {
+      id: draft.id, rowType: "draft",
+      sku: data.sku ?? "", barcode: data.barcode ?? "", name: data.name ?? "",
+      description: data.description ?? "", categoryId: data.categoryId ?? "",
+      unitId: data.unitId ?? "", costPrice: data.costPrice ?? "",
+      sellingPrice: data.sellingPrice ?? "", quantity: data.quantity ?? null,
+      category: categories.find((item) => item.id === data.categoryId) ?? { id: "", name: "" },
+      unit: units.find((item) => item.id === data.unitId) ?? { id: "", name: "", symbol: null },
+    };
+  }), [drafts, categories, units]);
+
+  function handleProductCellChanged(event: CellValueChangedEvent<ProductGridRow>) {
+    const field = event.colDef.field as keyof ProductInput | undefined;
     if (!field || !event.data || event.newValue === event.oldValue) return;
-    if (event.data.id === "__new_product__") {
-      const value = field === "quantity" ? Number(event.newValue) : String(event.newValue ?? "");
-      setNewProductDraft((current) => current ? { ...current, [field]: value } : current);
+    const row = event.data;
+    const value = field === "quantity"
+      ? (event.newValue === "" || event.newValue === null ? null : Number(event.newValue))
+      : String(event.newValue ?? "");
+    if (row.rowType === "draft") {
+      const current = drafts.find((draft) => draft.id === row.id);
+      if (!current) return;
+      const next = { ...current.data, ...draftPending.current[row.id], [field]: value };
+      draftPending.current[row.id] = next;
+      setDrafts((all) => all.map((draft) => draft.id === row.id ? { ...draft, data: next } : draft));
+      setDraftSaveState((all) => ({ ...all, [row.id]: "saving" }));
+      if (draftTimers.current[row.id]) window.clearTimeout(draftTimers.current[row.id]);
+      draftTimers.current[row.id] = window.setTimeout(() => {
+        delete draftTimers.current[row.id];
+        void flushDraft(row.id);
+      }, 500);
       return;
     }
-    const productId = event.data.id;
-    const value = field === "quantity" ? Number(event.newValue) : event.newValue;
+
+    const productId = row.id;
     productDrafts.current[productId] = { ...productDrafts.current[productId], [field]: value };
     setProducts((current) => current.map((product) => {
       if (product.id !== productId) return product;
@@ -162,73 +272,114 @@ export default function CatalogManagement() {
     }, 500);
   }
 
-  const productColumnDefs = useMemo<ColDef<CatalogProduct>[]>(() => {
+  async function addProductDraft() {
+    setCreatingDraft(true);
+    try {
+      const result = await createProductDraft();
+      setDrafts((current) => [result.draft, ...current]);
+      setProductView("all");
+      toast({ title: "Draft added", description: "Fill in the required fields directly in the Products table.", variant: "success" });
+    } catch (error) { notifyError(error); }
+    finally { setCreatingDraft(false); }
+  }
+
+  async function createProductFromDraft(id: string) {
+    if (finalizingDraftIds.includes(id)) return;
+    if (draftTimers.current[id]) {
+      window.clearTimeout(draftTimers.current[id]);
+      delete draftTimers.current[id];
+    }
+    if (draftPending.current[id]) {
+      try {
+        const snapshot = draftPending.current[id];
+        const saved = await updateProductDraft(id, snapshot);
+        if (draftPending.current[id] === snapshot) delete draftPending.current[id];
+        setDrafts((current) => current.map((draft) => draft.id === id ? saved.draft : draft));
+      } catch (error) { notifyError(error); return; }
+    }
+    setFinalizingDraftIds((current) => [...current, id]);
+    try {
+      const result = await finalizeProductDraft(id);
+      setDrafts((current) => current.filter((draft) => draft.id !== id));
+      delete draftPending.current[id];
+      await loadProducts();
+      toast({ title: "Product created", description: result.product.name + " has been added to your catalogue.", variant: "success" });
+    } catch (error) { notifyError(error); }
+    finally { setFinalizingDraftIds((current) => current.filter((draftId) => draftId !== id)); }
+  }
+
+  async function removeProductDraft(id: string) {
+    if (!window.confirm("Delete this unfinished product draft? No active product will be affected.")) return;
+    try {
+      await deleteProductDraft(id);
+      setDrafts((current) => current.filter((draft) => draft.id !== id));
+      delete draftPending.current[id];
+      if (draftTimers.current[id]) window.clearTimeout(draftTimers.current[id]);
+      setDraftSaveState((current) => { const next = { ...current }; delete next[id]; return next; });
+      toast({ title: "Draft deleted", variant: "success" });
+    } catch (error) { notifyError(error); }
+  }
+
+  const productColumnDefs = useMemo<ColDef<ProductGridRow>[]>(() => {
     const lookupFormatter = (items: { id: string; name: string }[]) =>
       (params: { value: string }) => items.find((item) => item.id === params.value)?.name ?? "";
+    const invalid = (field: keyof ProductInput) => ({
+      "draft-cell-invalid": (params: { data?: ProductGridRow; value: unknown }) =>
+        params.data?.rowType === "draft" && fieldIsInvalid(field, params.value),
+    });
     return [
-      { field: "sku", headerName: "SKU *", minWidth: 120, width: 135, editable: true },
-      { field: "name", headerName: "Product *", minWidth: 170, flex: 1, editable: true },
+      { headerName: "#", width: 64, minWidth: 64, maxWidth: 64, sortable: false, pinned: "left",
+        cellRenderer: (params: ICellRendererParams<ProductGridRow>) => {
+          if (!params.data) return null;
+          if (params.data.rowType === "draft" && draftIsInvalid(params.data)) {
+            return <span title="This draft has missing or invalid required fields" className="inline-flex items-center justify-center text-red-600 dark:text-red-400"><span aria-hidden="true" className="text-base font-bold">!</span></span>;
+          }
+          return <span className="text-xs text-neutral-500">{params.node.rowIndex === null ? "" : params.node.rowIndex + 1}</span>;
+        } },
+      { headerName: "Status", width: 112, minWidth: 112, sortable: true,
+        cellRenderer: (params: ICellRendererParams<ProductGridRow>) => {
+          if (!params.data) return null;
+          if (params.data.rowType === "product") return <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Active</span>;
+          const state = draftSaveState[params.data.id];
+          return <span className="text-xs font-medium text-amber-700 dark:text-amber-400">{state === "saving" ? "Draft · Saving" : state === "error" ? "Draft · Error" : "Draft"}</span>;
+        } },
+      { field: "sku", headerName: "SKU *", minWidth: 120, width: 135, editable: true, cellClassRules: invalid("sku") },
+      { field: "name", headerName: "Product *", minWidth: 170, flex: 1, editable: true, cellClassRules: invalid("name") },
       { field: "barcode", headerName: "Barcode", minWidth: 130, editable: true, valueFormatter: (params) => params.value ?? "" },
       { field: "categoryId", headerName: "Category *", minWidth: 145, editable: true,
         cellEditor: "agSelectCellEditor", cellEditorParams: { values: categories.map((item) => item.id) },
-        valueFormatter: lookupFormatter(categories) },
+        valueFormatter: lookupFormatter(categories), cellClassRules: invalid("categoryId") },
       { field: "unitId", headerName: "Unit *", minWidth: 120, editable: true,
         cellEditor: "agSelectCellEditor", cellEditorParams: { values: units.map((item) => item.id) },
-        valueFormatter: lookupFormatter(units) },
-      { field: "quantity", headerName: "Stock *", minWidth: 105, width: 110, editable: true, cellDataType: "number" },
-      { field: "costPrice", headerName: "Cost price *", minWidth: 125, editable: true },
-      { field: "sellingPrice", headerName: "Selling price *", minWidth: 135, editable: true },
+        valueFormatter: lookupFormatter(units), cellClassRules: invalid("unitId") },
+      { field: "quantity", headerName: "Stock *", minWidth: 105, width: 110, editable: true, cellDataType: "number", cellClassRules: invalid("quantity") },
+      { field: "costPrice", headerName: "Cost price *", minWidth: 125, editable: true, cellClassRules: invalid("costPrice") },
+      { field: "sellingPrice", headerName: "Selling price *", minWidth: 135, editable: true, cellClassRules: invalid("sellingPrice") },
       { field: "description", headerName: "Description", minWidth: 180, editable: true, valueFormatter: (params) => params.value ?? "" },
       { headerName: "Save status", minWidth: 125, width: 130, editable: false,
-        cellRenderer: (params: ICellRendererParams<CatalogProduct>) => {
-          if (params.data?.id === "__new_product__") return <span className="text-xs font-medium text-amber-700 dark:text-amber-400">New · unsaved</span>;
-          const state = params.data ? productSaveState[params.data.id] : undefined;
+        cellRenderer: (params: ICellRendererParams<ProductGridRow>) => {
+          if (!params.data) return null;
+          if (params.data.rowType === "draft") {
+            const state = draftSaveState[params.data.id];
+            return <span className="text-xs text-neutral-500">{state === "saving" ? "Saving…" : state === "error" ? "Save failed" : "Draft saved"}</span>;
+          }
+          const state = productSaveState[params.data.id];
           if (state === "saving") return <span className="text-xs text-neutral-500">Saving…</span>;
           if (state === "error") return <span className="text-xs font-medium text-red-600 dark:text-red-400">Save failed · edit to retry</span>;
           return <span className="text-xs text-emerald-700 dark:text-emerald-400">Saved</span>;
         } },
-      { headerName: "Actions", minWidth: 150, width: 160, editable: false, sortable: false,
-        cellRenderer: (params: ICellRendererParams<CatalogProduct>) => params.data?.id === "__new_product__" ? (
-          <div className="flex h-full items-center gap-1">
-            <button type="button" disabled={creatingProduct} onClick={() => void saveNewProduct()} className="rounded-md bg-neutral-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-neutral-700 disabled:opacity-50 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200">{creatingProduct ? "Saving…" : "Save"}</button>
-            <button type="button" disabled={creatingProduct} onClick={cancelNewProduct} className="rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800">Cancel</button>
-          </div>
-        ) : null },
+      { headerName: "Actions", minWidth: 155, width: 165, editable: false, sortable: false,
+        cellRenderer: (params: ICellRendererParams<ProductGridRow>) => {
+          if (params.data?.rowType !== "draft") return null;
+          const id = params.data.id;
+          const busy = finalizingDraftIds.includes(id);
+          return <div className="flex h-full items-center gap-1">
+            <button type="button" disabled={busy} onClick={() => void createProductFromDraft(id)} className="rounded-md bg-neutral-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-neutral-700 disabled:opacity-50 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200">{busy ? "Creating…" : "Create"}</button>
+            <button type="button" disabled={busy} onClick={() => void removeProductDraft(id)} className="rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800">Delete</button>
+          </div>;
+        } },
     ];
-  }, [categories, units, productSaveState, creatingProduct]);
-
-  const cancelNewProduct = () => {
-    if (!creatingProduct) setNewProductDraft(null);
-  };
-
-  async function saveNewProduct() {
-    if (!newProductDraft || creatingProduct) return;
-    const draft = {
-      ...newProductDraft,
-      sku: newProductDraft.sku.trim(),
-      name: newProductDraft.name.trim(),
-      barcode: newProductDraft.barcode?.trim() ?? "",
-      description: newProductDraft.description?.trim() ?? "",
-      costPrice: String(newProductDraft.costPrice).trim(),
-      sellingPrice: String(newProductDraft.sellingPrice).trim(),
-    };
-    if (!draft.sku || !draft.name || !draft.categoryId || !draft.unitId || !draft.costPrice || !draft.sellingPrice || Number.isNaN(Number(draft.quantity)) || Number(draft.quantity) < 0) {
-      toast({ title: "Complete the required fields", description: "SKU, product name, category, unit, quantity, cost price, and selling price are required.", variant: "error" });
-      return;
-    }
-    setCreatingProduct(true);
-    try {
-      const result = await createProduct(draft);
-      setNewProductDraft(null);
-      setSelectedProductIds([]);
-      await loadProducts();
-      toast({ title: "Product created", description: result.product.name + " has been added to your catalogue.", variant: "success" });
-    } catch (error) {
-      notifyError(error);
-    } finally {
-      setCreatingProduct(false);
-    }
-  }
+  }, [categories, units, productSaveState, draftSaveState, finalizingDraftIds]);
 
   async function submitCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -311,11 +462,17 @@ export default function CatalogManagement() {
         {tabs.map((tab) => <button key={tab.id} onClick={() => setSection(tab.id)} className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${section === tab.id ? "bg-white text-slate-950 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-slate-500 hover:bg-white/70 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"}`}>{tab.label}</button>)}
       </div>
 
+
       {section === "products" && <>
-        <ProductDraftManager categories={categories} units={units} />
         <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <Input className="sm:max-w-sm" placeholder="Search by SKU, barcode, or product name..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center rounded-lg border border-neutral-200 bg-neutral-100 p-0.5 dark:border-neutral-800 dark:bg-neutral-900">
+              {(["all", "active", "drafts"] as ProductView[]).map((view) => (
+                <button key={view} type="button" onClick={() => setProductView(view)} className={`rounded-md px-2.5 py-1.5 text-xs font-medium capitalize transition ${productView === view ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"}`}>{view === "all" ? "All" : view === "active" ? "Active" : "Drafts"}</button>
+              ))}
+            </div>
+            <Button size="sm" onClick={() => void addProductDraft()} disabled={creatingDraft}>{creatingDraft ? "Adding…" : "Add product draft"}</Button>
             {selectedProductIds.length > 0 && (
               <>
                 <span className="text-xs text-neutral-500">{selectedProductIds.length} selected</span>
@@ -323,31 +480,24 @@ export default function CatalogManagement() {
               </>
             )}
             <Badge variant="muted">{total.toLocaleString()} products</Badge>
+            {drafts.length > 0 && <Badge variant="muted">{drafts.length} drafts</Badge>}
           </div>
         </div>
 
-        {newProductDraft && (
-          <div className="mb-3 flex flex-col gap-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm dark:border-neutral-800 dark:bg-neutral-900 sm:flex-row sm:items-center sm:justify-between">
-            <span className="font-medium text-neutral-900 dark:text-neutral-100">New product row</span>
-            <span className="text-xs text-neutral-500 dark:text-neutral-400">Fill in the required fields marked with * directly in the table, then select Save.</span>
-          </div>
-        )}
         {loading ? (
           <div className="py-14 text-center text-sm text-neutral-500">Loading products…</div>
         ) : (
           <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
             <div className="inventory-grid inventory-grid-compact">
-              <AgGridReact<CatalogProduct>
+              <AgGridReact<ProductGridRow>
                 theme={gridTheme}
-                rowData={newProductDraft ? [{
-                  id: "__new_product__", sku: newProductDraft.sku, barcode: newProductDraft.barcode ?? "",
-                  name: newProductDraft.name, description: newProductDraft.description ?? "",
-                  categoryId: newProductDraft.categoryId, unitId: newProductDraft.unitId,
-                  costPrice: newProductDraft.costPrice, sellingPrice: newProductDraft.sellingPrice,
-                  quantity: newProductDraft.quantity, createdAt: "", updatedAt: "",
-                  category: categories.find((item) => item.id === newProductDraft.categoryId) ?? { id: "", name: "" },
-                  unit: units.find((item) => item.id === newProductDraft.unitId) ?? { id: "", name: "", symbol: null },
-                } as CatalogProduct, ...products] : products}
+                rowData={[
+                  ...(productView !== "active" ? draftRows.filter((row) => {
+                    const term = search.trim().toLowerCase();
+                    return !term || [row.sku, row.barcode, row.name].some((value) => value.toLowerCase().includes(term));
+                  }) : []),
+                  ...(productView !== "drafts" ? products.map((product) => ({ ...product, rowType: "product" as const })) : []),
+                ]}
                 columnDefs={productColumnDefs}
                 defaultColDef={{ resizable: true, sortable: true, suppressMovable: true, minWidth: 100, wrapHeaderText: true, autoHeaderHeight: true }}
                 rowHeight={44}
@@ -357,20 +507,24 @@ export default function CatalogManagement() {
                 stopEditingWhenCellsLoseFocus
                 onCellValueChanged={handleProductCellChanged}
                 rowSelection={{ mode: "multiRow", checkboxes: true, headerCheckbox: true, enableClickSelection: false }}
-                onSelectionChanged={(event) => setSelectedProductIds(event.api.getSelectedRows().filter((product) => product.id !== "__new_product__").map((product) => product.id))}
-                getRowStyle={(params) => params.data?.id === "__new_product__" ? { backgroundColor: theme === "dark" ? "#242424" : "#fffdf2" } : undefined}
-                isRowSelectable={(params) => params.data?.id !== "__new_product__"}
+                onSelectionChanged={(event) => setSelectedProductIds(event.api.getSelectedRows().filter((row) => row.rowType === "product").map((row) => row.id))}
+                getRowStyle={(params) => params.data?.rowType === "draft" ? { backgroundColor: theme === "dark" ? "#202020" : "#fafafa" } : undefined}
+                isRowSelectable={(params) => params.data?.rowType === "product"}
                 alwaysShowHorizontalScroll
                 suppressHorizontalScroll={false}
-                overlayNoRowsTemplate={search ? "No matching products." : "Your catalogue is empty. Add your first product to get started."}
+                overlayNoRowsTemplate={productView === "drafts" ? "No unfinished drafts. Select Add product draft to begin." : search ? "No matching products or drafts." : "Your catalogue is empty. Add a product draft to get started."}
               />
             </div>
             <div className="flex flex-col justify-between gap-3 border-t border-neutral-100 px-4 py-3 dark:border-neutral-800 sm:flex-row sm:items-center">
-              <p className="text-xs text-neutral-500">Showing {products.length} of {total.toLocaleString()} products · Page {page} of {totalPages}</p>
-              <div className="flex gap-2">
+              <p className="text-xs text-neutral-500">
+                {productView === "drafts"
+                  ? `Showing ${draftRows.length} drafts`
+                  : `Showing ${products.length} of ${total.toLocaleString()} products${productView === "all" && drafts.length ? ` + ${drafts.length} drafts` : ""} · Page ${page} of ${totalPages}`}
+              </p>
+              {productView !== "drafts" && <div className="flex gap-2">
                 <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Previous</Button>
                 <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)}>Next</Button>
-              </div>
+              </div>}
             </div>
           </div>
         )}
