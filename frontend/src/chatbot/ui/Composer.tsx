@@ -78,7 +78,7 @@ export function Composer({
         className="pointer-events-none absolute inset-x-0 -top-8 h-8 bg-gradient-to-t from-[var(--cb-bg)] to-transparent"
       />
       <div className="relative mx-auto w-full max-w-3xl">
-        <div className="rounded-[26px] border border-[var(--cb-border-strong)] bg-[var(--cb-surface)] p-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[border-color,box-shadow] duration-150 focus-within:border-[var(--cb-muted)] focus-within:shadow-[0_2px_14px_rgba(0,0,0,0.08)]">
+        <div className="rounded-[26px] border border-[var(--cb-border)] bg-[var(--cb-bg)] p-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[border-color,box-shadow] duration-150 focus-within:border-[var(--cb-border-strong)] focus-within:shadow-[0_2px_14px_rgba(0,0,0,0.08)]">
           {attachments.length > 0 ? (
             <AttachmentChips
               attachments={attachments}
