@@ -23,7 +23,7 @@ type HeaderProps = {
 };
 
 const buttonClass =
-  "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[var(--cb-muted)] transition hover:bg-[var(--cb-hover)] hover:text-[var(--cb-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-ring)]";
+  "inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--cb-muted-strong)] transition hover:bg-[var(--cb-hover)] hover:text-[var(--cb-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-ring)]";
 
 export function Header({
   title,
@@ -50,7 +50,7 @@ export function Header({
         onDragStart ? "cursor-move" : ""
       }`}
     >
-      <div className="flex items-center gap-1 px-2 py-2">
+      <div className="flex items-center gap-2 px-3 py-2.5">
         <button
           type="button"
           data-no-drag
@@ -64,7 +64,7 @@ export function Header({
         </button>
 
         <div className="min-w-0 flex-1 px-1">
-          <p className="truncate text-sm font-semibold leading-tight text-[var(--cb-fg)]">
+          <p className="truncate text-sm font-semibold tracking-tight leading-tight text-[var(--cb-fg)]">
             {title}
           </p>
           <p className="flex items-center gap-1.5 truncate text-[11px] leading-tight text-[var(--cb-muted)]">
@@ -122,7 +122,7 @@ export function Header({
       {models.length > 0 ? (
         <div
           data-no-drag
-          className="flex items-center gap-2 border-t border-[var(--cb-border)] px-3 py-1.5"
+          className="flex items-center gap-2 border-t border-[var(--cb-border)] px-3 py-2"
         >
           <ModelPicker
             models={models}
