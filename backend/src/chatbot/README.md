@@ -106,3 +106,14 @@ provider request.
 
 `GET /api/chat/models` returns the active provider's model list (empty for the
 generic provider).
+## Gemini API setup
+
+The chatbot supports Google Gemini through the backend provider adapter.
+
+1. Copy `backend/.env.example` to `backend/.env` if you have not already created the local environment file.
+2. Set `CHAT_PROVIDER=gemini`.
+3. Set `GEMINI_API_KEY` to the key generated in Google AI Studio.
+4. Keep the key only in `backend/.env`; never put it in frontend variables or commit it.
+5. Restart the backend after changing environment variables.
+
+The default model is `gemini-2.5-flash`. Override it with `GEMINI_MODEL`; optionally set `CHAT_MODELS` to a comma-separated allowlist for the model selector. Streaming, conversation history, text attachments, and supported image attachments are handled by the existing chat transport.
