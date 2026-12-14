@@ -645,7 +645,7 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
       tabIndex={open ? -1 : 0}
       onClick={togglePanel}
       style={launcherStyle}
-      className={`cb-launcher pointer-events-auto fixed z-0 inline-flex size-14 items-center justify-center rounded-full bg-[#282828] text-white shadow-lg transition-[transform,opacity,background-color,color] duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-ring)] focus-visible:ring-offset-2 active:scale-95 dark:bg-[#F5F5F5] dark:text-[#1B1B1B] ${
+      className={`cb-launcher pointer-events-auto fixed z-0 inline-flex size-14 items-center justify-center rounded-full bg-[#282828] text-white shadow-lg transition-[transform,opacity,background-color,color] duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--cb-ring) focus-visible:ring-offset-2 active:scale-95 dark:bg-[#F5F5F5] dark:text-[#1B1B1B] ${
         open
           ? "pointer-events-none translate-y-2 scale-75 opacity-0"
           : "translate-y-0 scale-100 opacity-100"
