@@ -5,7 +5,7 @@ import {
   createCategory, createProduct, createUnit, deleteCategory, deleteProduct, deleteUnit,
   getCategories, getProducts, getUnits, updateCategory, updateProduct, updateUnit,
   createProductDraft, getProductDrafts, updateProductDraft, deleteProductDraft, finalizeProductDraft,
-  type CatalogCategory, type CatalogProduct, type CatalogUnit, type ProductInput, type ProductDraft,
+  type CatalogCategory, type CatalogProduct, type CatalogUnit, type ProductInput, type ProductDraft, type ProductDraftInput,
 } from "../services/catalog";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -67,7 +67,7 @@ export default function CatalogManagement() {
   const [creatingDraft, setCreatingDraft] = useState(false);
   const [finalizingDraftIds, setFinalizingDraftIds] = useState<string[]>([]);
   const [draftSaveState, setDraftSaveState] = useState<Record<string, "saving" | "error">>({});
-  const draftPending = useRef<Record<string, Partial<ProductInput>>>({});
+  const draftPending = useRef<Record<string, ProductDraftInput>>({});
   const draftTimers = useRef<Record<string, number>>({});
   const draftInFlight = useRef<Record<string, boolean>>({});
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
@@ -254,6 +254,10 @@ export default function CatalogManagement() {
     if (draftTimers.current[id]) {
       window.clearTimeout(draftTimers.current[id]);
       delete draftTimers.current[id];
+    }
+    // Wait for any debounced autosave already in progress before flushing the latest edits.
+    while (draftInFlight.current[id]) {
+      await new Promise((resolve) => window.setTimeout(resolve, 25));
     }
     if (draftPending.current[id]) {
       try {
@@ -474,7 +478,7 @@ export default function CatalogManagement() {
                 onCellValueChanged={handleProductCellChanged}
                 rowSelection={{ mode: "multiRow", checkboxes: true, headerCheckbox: true, enableClickSelection: false }}
                 onSelectionChanged={(event) => setSelectedProductIds(event.api.getSelectedRows().filter((row) => row.rowType === "product").map((row) => row.id))}
-                getRowStyle={(params) => params.data?.rowType === "draft" ? { backgroundColor: theme === "dark" ? "#202020" : "#fafafa" } : undefined}
+                getRowClass={(params) => params.data?.rowType === "draft" ? "product-draft-row" : undefined}
                 isRowSelectable={(params) => params.data?.rowType === "product"}
                 alwaysShowHorizontalScroll
                 suppressHorizontalScroll={false}
