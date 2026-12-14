@@ -1,5 +1,7 @@
 const API_URL = import.meta.env.VITE_TENANT_API_URL;
 
+export type ApiError = Error & { data?: unknown; status?: number };
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -23,7 +25,10 @@ async function request<T>(
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(data.message || "The request could not be completed.");
+    const error = new Error((data as { message?: string }).message || "The request could not be completed.") as ApiError;
+    error.data = data;
+    error.status = response.status;
+    throw error;
   }
 
   return data as T;
@@ -133,19 +138,31 @@ export function getImportRows(
   );
 }
 
+export type ImportRowSaveResult = {
+  success: boolean;
+  message: string;
+  row: ImportRowView | null;
+  import: ImportSessionView;
+};
+
 export function updateImportRow(
   id: string,
   rowId: string,
   data: Record<string, unknown>,
 ) {
-  return request<{
-    success: boolean;
-    message: string;
-    row: ImportRowView;
-  }>(`/imports/${id}/rows/${rowId}`, {
+  return request<ImportRowSaveResult>(`/imports/${id}/rows/${rowId}`, {
     method: "PATCH",
     body: JSON.stringify({ data }),
   });
+}
+
+export function importRows(id: string) {
+  return request<{
+    success: boolean;
+    message: string;
+    import: ImportSessionView;
+    remainingValidRows: number;
+  }>(`/imports/${id}/import`, { method: "POST" });
 }
 
 export function commitImport(id: string) {
