@@ -204,7 +204,7 @@ export default function CatalogManagement() {
     if (row.rowType === "draft") {
       const current = drafts.find((draft) => draft.id === row.id);
       if (!current) return;
-      const next = { ...current.data, ...draftPending.current[row.id], [field]: value };
+      const next = { ...current.data, ...draftPending.current[row.id], [field]: value } as ProductDraftInput;
       draftPending.current[row.id] = next;
       setDrafts((all) => all.map((draft) => draft.id === row.id ? { ...draft, data: next } : draft));
       setDraftSaveState((all) => ({ ...all, [row.id]: "saving" }));
@@ -217,7 +217,7 @@ export default function CatalogManagement() {
     }
 
     const productId = row.id;
-    productDrafts.current[productId] = { ...productDrafts.current[productId], [field]: value };
+    productDrafts.current[productId] = { ...productDrafts.current[productId], [field]: value } as Partial<ProductInput>;
     setProducts((current) => current.map((product) => {
       if (product.id !== productId) return product;
       if (field === "categoryId") {
@@ -306,7 +306,7 @@ export default function CatalogManagement() {
           }
           return <span className="text-xs text-neutral-500">{params.node.rowIndex === null ? "" : params.node.rowIndex + 1}</span>;
         } },
-      { headerName: "Status", width: 112, minWidth: 112, sortable: true,
+      { headerName: "Status", width: 112, minWidth: 112, sortable: false,
         cellRenderer: (params: ICellRendererParams<ProductGridRow>) => {
           if (!params.data) return null;
           if (params.data.rowType === "product") return <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Active</span>;
