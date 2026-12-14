@@ -30,3 +30,9 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## Chat widget
+
+The in-app assistant lives in `src/chatbot/` as a portable module. See
+[`src/chatbot/README.md`](src/chatbot/README.md) for configuration, the backend
+contract, storage keys, and reuse instructions.

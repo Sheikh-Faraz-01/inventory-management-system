@@ -50,7 +50,7 @@ The frontend source is under `frontend/src/`.
 | `App.tsx` | Main authenticated workspace and navigation between Import and Product Catalog. |
 | `components/AuthScreen.tsx` | Registration and login interface. |
 | `components/CatalogManagement.tsx` | Product, category, and unit management interface. |
-| `components/ImportReview.tsx` | File upload, paginated row review, editing, validation, and commit interface. |
+| `components/ImportReview.tsx` | File upload, paginated row review, save-only editing, and check-then-import interface. |
 | `components/ui/` | Shared interface components, dialogs, alerts, and toast utilities. |
 | `context/AuthContext.tsx` | Current user and authentication state. |
 | `context/ThemeContext.tsx` | Light/dark theme state. |
@@ -58,7 +58,7 @@ The frontend source is under `frontend/src/`.
 
 The UI uses Tailwind CSS and reusable shadcn-style components. AG Grid is used for the import review table.
 
-The frontend does not hold the complete import dataset. It requests the required page from the API. The active import session ID is kept in browser `localStorage`; saved rows remain in PostgreSQL. Cell edits are sent to the API shortly after they are made and rechecked in the same request; only an edit still inside the short auto-save delay is held in React state.
+The frontend does not hold the complete import dataset. It requests the required page from the API. The active import session ID is kept in browser `localStorage`; saved rows remain in PostgreSQL. Cell edits are saved to the API shortly after they are made without revalidation; rows are only (re)checked on upload and when the user presses Import. Only an edit still inside the short auto-save delay is held in React state.
 
 ## 4. Backend Structure
 
@@ -143,16 +143,17 @@ flowchart TD
     C --> D["Parser reads CSV or first XLSX worksheet"]
     D --> E["Rows normalized and yielded incrementally"]
     E --> F["Create ImportSession and stage ImportRows<br/>database batches of 500"]
-    F --> G["Import ready for review"]
-    G --> H["Automatic validation<br/>statuses and counters"]
-    H --> I["Frontend requests one page of rows"]
-    I --> J["User reviews and edits a cell"]
-    J --> K["PATCH row: save + recheck<br/>edit, siblings, counters"]
-    K --> L{"Valid rows available?"}
-    L -->|"Yes"| M["Commit valid rows<br/>batches of 100"]
-    L -->|"No"| N["Correct rows in the grid"]
-    N --> J
-    M --> O["Update row and session statuses"]
+    F --> G["Upload validation<br/>row statuses and session counters"]
+    G --> H["Frontend requests one page of rows"]
+    H --> I["User reviews and edits a cell"]
+    I --> J["PATCH row: save only<br/>no validation"]
+    J --> K{"Import pressed?"}
+    K -->|"No"| I
+    K -->|"Yes"| L["POST /api/imports/:id/import<br/>validate unimported rows, then commit VALID rows<br/>batches of 100"]
+    L --> M{"Valid rows available?"}
+    M -->|"No"| N["409 with checked session<br/>rows stay for fixing"]
+    N --> I
+    M -->|"Yes"| O["Update row and session statuses"]
     O --> P["Product catalog"]
 ```
 
@@ -161,11 +162,12 @@ flowchart TD
 1. **Upload:** The authenticated user uploads one CSV or XLSX file. The current upload limit is 50 MB.
 2. **Parse:** Multer uses memory storage. The parser reads CSV data or the first worksheet of an XLSX file and yields normalized rows incrementally.
 3. **Stage:** The backend creates an `ImportSession` and inserts `ImportRow` records in batches of 500.
-4. **Review:** The frontend shows a workspace with a collapsible left panel for upload, filters, and import actions, plus an editable row table. It fetches a page of staged rows at a time. The default page size is 25 and the API caps it at 100.
-5. **Validate automatically:** After upload, the backend checks required fields, numeric values, tenant-owned category/unit references, and duplicate SKUs. The same rules are shared with the single-row endpoint.
-6. **Edit and recheck:** The grid saves each committed cell edit with a short debounce, then the row endpoint saves the row, rechecks it, rechecks rows that shared its previous or new SKU, and returns the refreshed session counters. The bulk validate endpoint remains available as a manual recovery action.
-7. **Bulk apply:** Selected rows can receive the same category or unit. The browser calls the row save endpoint for each selected row so the normal save-and-recheck rules, sibling SKU checks, and session counters all still apply. The panel can also export the current rows-needing-fixing list to CSV, including each row's issue messages, for offline correction.
-8. **Commit:** Valid rows are committed to `Product` in batches of 100. If a batch fails, individual retries are used to identify row-level failures. Successful rows remain imported; failed rows can be addressed and retried according to their state.
+4. **Review:** The frontend shows a workspace with a collapsible left panel for upload, filters, and import actions, plus an editable row table. It fetches a page of staged rows at a time. The default page size is 25 and the API caps it at 100. Before any file is uploaded the table renders empty rather than showing placeholder rows.
+5. **Validate on upload:** After upload, the backend checks required fields, numeric values, tenant-owned category/unit references, and duplicate SKUs. Counters and row statuses are stored on the session.
+6. **Edit (save only):** Each committed cell edit is saved with a short debounce through the row endpoint. Saving does not revalidate rows or recompute counters; the edited cell's previous error highlight is cleared locally while the row keeps its last checked status. Pending saves are flushed before changing page, filter, search, or leaving the screen.
+7. **Import (check then commit):** Pressing Import calls `POST /api/imports/:id/import`, which validates every unimported row with the shared rules and then commits the rows that pass in batches of 100. If no rows pass, the API returns 409 with the checked session so the UI can switch to the rows-needing-fixing filter and keep the invalid rows in place.
+8. **Commit:** Valid rows are committed to `Product` in batches of 100. If a batch fails, individual retries are used to identify row-level failures. Successful rows remain imported; failed rows stay staged and can be fixed and retried with another Import.
+
 
 ### Important distinction about large files
 
@@ -199,8 +201,8 @@ VITE_TENANT_API_URL=http://localhost:5001/api
 - **Database-backed staging:** imported rows are stored in PostgreSQL, not kept entirely in browser memory.
 - **Paginated review:** the frontend retrieves only the rows needed for the current page.
 - **Incremental processing:** parsing and staging use row iteration and database batches.
-- **Recoverable saved work:** staged rows are saved as they are edited and can be loaded again using the active import session ID.
-- **Controlled commits:** valid rows are committed in batches, with failures tracked separately.
+- **Recoverable saved work:** staged rows save as they are edited (without revalidation) and can be loaded again using the active import session ID.
+- **Two-point validation:** rows are checked on upload and again when the user presses Import; a partial import keeps invalid rows staged.
 
 ## 10. Areas for Continued Review
 
@@ -211,7 +213,7 @@ The following are useful areas for ongoing engineering review as the application
 - Session lifecycle, expiry, cookie settings, and deployment CORS configuration.
 - Import consistency, transaction boundaries, and retry behavior.
 - Automated backend and frontend tests (Vitest is not currently configured).
-- Bulk row actions (apply a category or unit to many rows, skip rows) as a follow-up to automatic saving.
+- Optional CSV export of rows that need fixing, for offline correction.
 
 ---
 

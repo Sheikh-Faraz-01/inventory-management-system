@@ -33,22 +33,6 @@ export function ImportSteps({ current }: { current: 1 | 2 | 3 }) {
   );
 }
 
-const requiredColumns = ["SKU", "Name", "Category", "Unit", "Cost price", "Selling price", "Quantity"];
-const optionalColumns = ["Barcode", "Brand", "Description"];
-
-function downloadTemplate() {
-  const csv = [
-    "SKU,Name,Barcode,Brand,Description,Category,Unit,Cost Price,Selling Price,Quantity",
-    'SKU-001,Example product,012345678901,Acme,A short description,Beverages,Piece,10.50,15.00,25',
-  ].join("\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "inventory-import-template.csv";
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 interface ImportUploadPanelProps {
   file: File | null;
   uploading: boolean;
@@ -99,28 +83,13 @@ export function ImportUploadPanel({ file, uploading, validating, error, onChoose
         )}
       </div>
 
-      <details className="rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-neutral-950">
-        <summary className="cursor-pointer select-none text-xs font-medium text-slate-600 dark:text-neutral-300">
-          What columns do I need?
-        </summary>
-        <div className="mt-2 space-y-2">
-          <div className="flex flex-wrap gap-1">
-            {requiredColumns.map((column) => (
-              <span key={column} className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-neutral-800 dark:text-neutral-200">
-                {column}
-              </span>
-            ))}
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Required. Optional: {optionalColumns.join(", ")}.</p>
-          <button
-            type="button"
-            onClick={downloadTemplate}
-            className="text-xs font-medium text-slate-600 underline-offset-2 hover:text-slate-950 hover:underline dark:text-neutral-300 dark:hover:text-white"
-          >
-            Download a template
-          </button>
-        </div>
-      </details>
+      <ul className="list-disc space-y-1 pl-5 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+        <li>CSV or XLSX, one file per upload, up to 50 MB.</li>
+        <li>First row must contain column headers; files with no data rows are rejected.</li>
+        <li>Required columns: SKU, Name, Category, Unit, Cost price, Selling price, Quantity.</li>
+        <li>Optional columns: Barcode, Brand, Description.</li>
+        <li>Category and Unit values must match your catalog; missing ones can be created after upload.</li>
+      </ul>
 
       {error && (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">

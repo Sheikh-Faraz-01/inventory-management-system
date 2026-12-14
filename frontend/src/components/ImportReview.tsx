@@ -6,7 +6,6 @@ import {
   themeQuartz,
   type CellValueChangedEvent,
   type ColDef,
-  type GridApi,
   type ICellRendererParams,
 } from "ag-grid-community";
 import { Badge } from "./ui/badge";
@@ -24,7 +23,8 @@ import {
   validateImport,
   resolveImportLookups,
   getMissingImportLookups,
-  commitImport,
+  importRows,
+  type ApiError,
   type ImportRowView,
   type ImportSessionView,
 } from "../services/imports";
@@ -32,7 +32,6 @@ import { getCategories, getUnits, type CatalogCategory, type CatalogUnit } from 
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { ImportSteps, ImportUploadPanel } from "./import/ImportUploadPanel";
-import { ImportSummaryBar } from "./import/ImportSummaryBar";
 import {
   countFieldIssues,
   fieldLabels,
@@ -85,22 +84,6 @@ type IssueSnapshot = {
 };
 
 const normalizeHeader = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-function csvCell(value: unknown) {
-  return `"${String(value ?? "").replace(/"/g, '""')}"`;
-}
-
-function downloadCsv(filename: string, header: string[], rows: unknown[][]) {
-  const content = [header, ...rows]
-    .map((row) => row.map(csvCell).join(","))
-    .join("\r\n");
-  const url = URL.createObjectURL(new Blob([`\uFEFF${content}`], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 function sourceKey(data: Record<string, unknown>, aliases: readonly string[]) {
   return Object.keys(data).find((key) => aliases.includes(normalizeHeader(key))) ?? aliases[0];
@@ -181,12 +164,6 @@ export default function ImportReview() {
   const [rowsReloadKey, setRowsReloadKey] = useState(0);
   const [showOptionalColumns, setShowOptionalColumns] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
-  const [selectedCount, setSelectedCount] = useState(0);
-  const [bulkCategory, setBulkCategory] = useState("");
-  const [bulkUnit, setBulkUnit] = useState("");
-  const [bulkSaving, setBulkSaving] = useState(false);
-  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
-  const [exporting, setExporting] = useState(false);
 
   const [error, setError] = useState("");
   const [saveState, setSaveState] = useState<Record<string, SaveState>>({});
@@ -194,7 +171,6 @@ export default function ImportReview() {
 
   const [categories, setCategories] = useState<CatalogCategory[]>([]);
   const [units, setUnits] = useState<CatalogUnit[]>([]);
-  const [loadingLookups, setLoadingLookups] = useState(false);
   const [missingCategories, setMissingCategories] = useState<string[]>([]);
   const [missingUnits, setMissingUnits] = useState<string[]>([]);
   const [showMissingDialog, setShowMissingDialog] = useState(false);
@@ -206,17 +182,10 @@ export default function ImportReview() {
   const draftsRef = useRef<Record<string, Record<string, unknown>>>({});
   const saveTimers = useRef<Record<string, number>>({});
   const saveInFlight = useRef<Record<string, boolean>>({});
-  const filterRef = useRef<RowFilter>("ALL");
-  const searchRef = useRef("");
-  const rowsReloadTimer = useRef<number | null>(null);
   const rowsRequestRef = useRef(0);
-  const summaryRequestRef = useRef(0);
-  const appliedSummaryRef = useRef(0);
-  const gridApiRef = useRef<GridApi<GridRow> | null>(null);
+  const importAfterSaveRef = useRef(false);
 
   useEffect(() => { sessionRef.current = session; }, [session]);
-  useEffect(() => { filterRef.current = filter; }, [filter]);
-  useEffect(() => { searchRef.current = search; }, [search]);
 
   const savingCount = Object.values(saveState).filter((state) => state === "saving").length;
   const failedSaveIds = Object.entries(saveState)
@@ -226,7 +195,6 @@ export default function ImportReview() {
   const reloadRows = useCallback(() => setRowsReloadKey((key) => key + 1), []);
 
   const loadLookups = useCallback(async () => {
-    setLoadingLookups(true);
     try {
       const [categoryResult, unitResult] = await Promise.all([getCategories(), getUnits()]);
       setCategories(categoryResult.categories);
@@ -235,8 +203,6 @@ export default function ImportReview() {
       const message = err instanceof Error ? err.message : "Could not load categories and units.";
       setError(message);
       toast({ title: "Could not load catalogue options", description: message, variant: "error" });
-    } finally {
-      setLoadingLookups(false);
     }
   }, [toast]);
 
@@ -296,12 +262,6 @@ export default function ImportReview() {
 
   const activeSessionId = session?.id;
 
-  // Selection is page-scoped: changing page, filter, search, or session starts
-  // with nothing selected so a bulk action never touches unseen rows.
-  useEffect(() => {
-    gridApiRef.current?.deselectAll();
-  }, [page, filter, search, activeSessionId]);
-
   useEffect(() => {
     if (!storageKey || !activeSessionId || isRestoring) return;
     try {
@@ -339,25 +299,6 @@ export default function ImportReview() {
     if (activeSessionId) void loadRows(activeSessionId);
   }, [activeSessionId, loadRows]);
 
-  const scheduleRowsReload = useCallback(() => {
-    if (filterRef.current === "ALL" && !searchRef.current) return;
-    if (rowsReloadTimer.current !== null) window.clearTimeout(rowsReloadTimer.current);
-    rowsReloadTimer.current = window.setTimeout(() => {
-      rowsReloadTimer.current = null;
-      reloadRows();
-    }, 900);
-  }, [reloadRows]);
-
-  const applyServerRows = useCallback((savedRows: ImportRowView[]) => {
-    if (!savedRows.length) return;
-    const byId = new Map(savedRows.map((row) => [row.id, row]));
-    setRows((current) => current.map((row) => {
-      const saved = byId.get(row.id);
-      if (!saved) return row;
-      return { ...saved, data: draftsRef.current[row.id] ?? saved.data };
-    }));
-  }, []);
-
   const flushRow = useCallback(async function flush(rowId: string) {
     const activeSession = sessionRef.current;
     const data = draftsRef.current[rowId];
@@ -366,8 +307,6 @@ export default function ImportReview() {
 
     saveInFlight.current[rowId] = true;
     setSaveState((current) => ({ ...current, [rowId]: "saving" }));
-    const summaryRequestId = summaryRequestRef.current + 1;
-    summaryRequestRef.current = summaryRequestId;
 
     try {
       const result = await updateImportRow(activeSession.id, rowId, data);
@@ -379,7 +318,6 @@ export default function ImportReview() {
       }
 
       const hasNewerEdit = draftsRef.current[rowId] !== data;
-
       if (!hasNewerEdit) {
         delete draftsRef.current[rowId];
         setSaveState((current) => {
@@ -389,12 +327,19 @@ export default function ImportReview() {
         });
       }
 
-      applyServerRows([...(result.row ? [result.row] : []), ...result.siblingRows]);
-      if (summaryRequestId > appliedSummaryRef.current) {
-        appliedSummaryRef.current = summaryRequestId;
-        setSession(result.import);
+      // Save only. The row keeps its last checked status and issues until the
+      // user presses Import, which rechecks every unimported row. Keep the
+      // locally cleared cell errors rather than restoring stale ones from the
+      // last check, since PATCH does not revalidate.
+      if (result.row) {
+        const server = result.row;
+        setRows((current) => current.map((row) => {
+          if (row.id !== server.id) return row;
+          const local = draftsRef.current[row.id];
+          return { ...server, data: local ?? server.data, fieldErrors: row.fieldErrors };
+        }));
       }
-      scheduleRowsReload();
+      setSession((current) => (current?.id === activeSession.id ? { ...current, ...result.import } : current));
     } catch (err) {
       if (sessionRef.current?.id !== activeSession.id) return;
       const message = err instanceof Error ? err.message : "The row could not be saved.";
@@ -411,7 +356,7 @@ export default function ImportReview() {
         void flush(rowId);
       }
     }
-  }, [applyServerRows, scheduleRowsReload, toast]);
+  }, [toast]);
 
   const flushAllPending = useCallback(() => {
     for (const [rowId, timer] of Object.entries(saveTimers.current)) {
@@ -431,7 +376,6 @@ export default function ImportReview() {
         void updateImportRow(activeSession.id, rowId, data).catch(() => undefined);
       }
     }
-    if (rowsReloadTimer.current !== null) window.clearTimeout(rowsReloadTimer.current);
   }, []);
 
   useEffect(() => {
@@ -567,8 +511,19 @@ export default function ImportReview() {
     const nextData = { ...base, [key]: event.newValue };
 
     draftsRef.current[rowId] = nextData;
-    setRows((current) => current.map((row) => row.id === rowId ? { ...row, data: nextData } : row));
-    // Mark the row as busy immediately so "Import" cannot run against a value
+    // Save only: clear the edited cell's old error locally, but keep the row's
+    // last checked status until Import rechecks every unimported row.
+    setRows((current) => current.map((row) => {
+      if (row.id !== rowId) return row;
+      let fieldErrors = row.fieldErrors;
+      if (fieldErrors && fieldErrors[field]) {
+        const next = { ...fieldErrors };
+        delete next[field];
+        fieldErrors = next;
+      }
+      return { ...row, data: nextData, fieldErrors };
+    }));
+    // Mark the row as busy immediately so Import cannot run against a value
     // that is still waiting on the auto-save delay.
     setSaveState((current) => ({ ...current, [rowId]: "saving" }));
 
@@ -583,7 +538,10 @@ export default function ImportReview() {
     if (!file) return;
     setUploading(true);
     setError("");
+    for (const timer of Object.values(saveTimers.current)) window.clearTimeout(timer);
+    saveTimers.current = {};
     draftsRef.current = {};
+    importAfterSaveRef.current = false;
     setSaveState({});
     try {
       const uploaded = await uploadImportFile(file);
@@ -604,10 +562,12 @@ export default function ImportReview() {
           variant: "success",
         });
       } catch (validationError) {
-        // The file is already staged, so open the review screen and let the
-        // user retry with "Check all rows" instead of re-uploading.
+        // The file is already staged, so open the review screen. Import will
+        // check the rows before importing.
         setSession(uploaded.import);
-        throw validationError;
+        const message = validationError instanceof Error ? validationError.message : "The rows could not be checked.";
+        setError(message);
+        toast({ title: "Rows uploaded", description: message, variant: "error" });
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Upload failed.";
@@ -619,38 +579,10 @@ export default function ImportReview() {
     }
   }
 
-  async function handleRevalidate() {
-    if (!session) return;
-    if (savingCount > 0 || Object.keys(draftsRef.current).length > 0) {
-      toast({ title: "Finishing your edits", description: "Try again in a moment.", variant: "default" });
-      return;
-    }
-    setValidating(true);
-    setError("");
-    try {
-      const result = await validateImport(session.id);
-      setSession(result.import);
-      try {
-        const missing = await getMissingImportLookups(session.id);
-        setMissingCategories(missing.missingCategories);
-        setMissingUnits(missing.missingUnits);
-      } catch {
-        // The banner is still useful; keep the last known list if this scan fails.
-      }
-      reloadRows();
-      toast({ title: "All rows checked", description: result.message, variant: "success" });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Could not check the rows.";
-      setError(message);
-      toast({ title: "Could not check rows", description: message, variant: "error" });
-    } finally {
-      setValidating(false);
-    }
-  }
-
   async function createMissingLookups() {
     if (!session || creatingLookups) return;
     if (savingCount > 0 || Object.keys(draftsRef.current).length > 0) {
+      flushAllPending();
       setShowMissingDialog(false);
       toast({ title: "Finishing your edits", description: "Create the missing options after the current edits finish saving.", variant: "default" });
       return;
@@ -691,13 +623,18 @@ export default function ImportReview() {
   async function handleCommit() {
     if (!session) return;
     if (savingCount > 0 || Object.keys(draftsRef.current).length > 0) {
-      toast({ title: "Finishing your edits", description: "Import will be available as soon as the latest changes are saved.", variant: "default" });
+      // Finish pending saves first, then continue automatically.
+      importAfterSaveRef.current = true;
+      flushAllPending();
+      toast({ title: "Saving your latest edits", description: "Import starts automatically once they finish saving.", variant: "default" });
       return;
     }
     setCommitting(true);
     setError("");
     try {
-      const result = await commitImport(session.id);
+      // Checks every unimported row, then imports the rows that pass. Rows with
+      // issues stay in the review table so they can be fixed and imported later.
+      const result = await importRows(session.id);
       setSession(result.import);
       setPage(1);
       setSearch("");
@@ -709,133 +646,37 @@ export default function ImportReview() {
         variant: result.import.status === "COMMITTED" ? "success" : "error",
       });
     } catch (err) {
+      // Nothing passed the checks: the API returns 409 with the validated session.
+      const apiError = err as ApiError;
+      const errorData = apiError.data as { import?: ImportSessionView } | undefined;
+      if (errorData?.import) {
+        setSession(errorData.import);
+        setPage(1);
+        setFilter("NEEDS_FIXING");
+        reloadRows();
+      }
       const message = err instanceof Error ? err.message : "Could not import these rows.";
       setError(message);
-      toast({ title: "Import failed", description: message, variant: "error" });
+      toast({ title: "Import couldn't continue", description: message, variant: "error" });
     } finally {
       setCommitting(false);
     }
   }
 
-  async function applyBulk(field: "category" | "unit", value: string) {
-    if (!session || !value) return;
-    const targets = (gridApiRef.current?.getSelectedRows() ?? []).filter((row) => row.status !== "IMPORTED");
-    if (!targets.length) return;
-    if (savingCount > 0 || Object.keys(draftsRef.current).length > 0) {
-      toast({ title: "Finishing your edits", description: "Apply the change once the current edits finish saving.", variant: "default" });
+  // If Import was pressed while edits were still saving, resume once they settle.
+  useEffect(() => {
+    if (!importAfterSaveRef.current) return;
+    if (savingCount > 0 || Object.keys(draftsRef.current).length > 0) return;
+    importAfterSaveRef.current = false;
+    if (failedSaveIds.length > 0) {
+      const message = "Some changes could not be saved. Retry them before importing.";
+      setError(message);
+      toast({ title: "Import paused", description: message, variant: "error" });
       return;
     }
-
-    setBulkSaving(true);
-    setBulkProgress({ done: 0, total: targets.length });
-    setError("");
-    let latest = session;
-
-    try {
-      // Save sequentially so each row's validation sees the previous updates and
-      // the returned session counters stay consistent.
-      for (const [index, row] of targets.entries()) {
-        const result = await updateImportRow(session.id, row.id, {
-          ...row.rawData,
-          [row.sourceKeys[field]]: value,
-        });
-        latest = result.import;
-        setBulkProgress({ done: index + 1, total: targets.length });
-      }
-
-      setSession(latest);
-      gridApiRef.current?.deselectAll();
-      setBulkCategory("");
-      setBulkUnit("");
-      reloadRows();
-      toast({
-        title: `Updated ${targets.length} ${targets.length === 1 ? "row" : "rows"}`,
-        description: `Applied ${field === "category" ? "category" : "unit"} "${value}" and rechecked the rows.`,
-        variant: "success",
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Could not update the selected rows.";
-      setError(message);
-      toast({ title: "Bulk update stopped", description: message, variant: "error" });
-      try {
-        const refreshed = await getImportSession(session.id);
-        setSession(refreshed.import);
-      } catch {
-        // Keep the last known counters; the next rows reload will refresh them.
-      }
-      reloadRows();
-    } finally {
-      setBulkSaving(false);
-      setBulkProgress(null);
-      setSelectedCount(0);
-    }
-  }
-
-  async function exportRowsToFix() {
-    if (!session || exporting) return;
-    setExporting(true);
-    try {
-      const collected: ImportRowView[] = [];
-      let pageNumber = 1;
-      let pageCount = 1;
-      // The API caps page size at 100; collect the filtered list page by page.
-      do {
-        const result = await getImportRows(session.id, {
-          page: pageNumber,
-          pageSize: 100,
-          status: "NEEDS_FIXING",
-          search: "",
-        });
-        collected.push(...result.rows);
-        pageCount = result.pagination.totalPages;
-        pageNumber += 1;
-      } while (pageNumber <= pageCount && pageNumber <= 50);
-
-      if (!collected.length) {
-        toast({ title: "Nothing to export", description: "Every row passes its checks.", variant: "default" });
-        return;
-      }
-
-      const header = ["Row", "Status", "Issues", "SKU", "Name", "Barcode", "Brand", "Description", "Category", "Unit", "Cost Price", "Selling Price", "Quantity"];
-      const csvRows = collected.map((row) => {
-        const data = row.data ?? {};
-        const value = (field: EditableField) => data[sourceKey(data, fieldAliases[field])] ?? "";
-        const issues = Object.entries(row.fieldErrors ?? {})
-          .flatMap(([field, messages]) => messages.map((message) => `${fieldLabels[field] ?? field}: ${message}`))
-          .join(" | ");
-
-        return [
-          row.rowNumber,
-          statusLabel(row.status),
-          issues,
-          value("sku"),
-          value("name"),
-          value("barcode"),
-          value("brand"),
-          value("description"),
-          value("category"),
-          value("unit"),
-          value("costPrice"),
-          value("sellingPrice"),
-          value("quantity"),
-        ];
-      });
-
-      const baseName = session.fileName.replace(/\.[^.]+$/, "") || "import";
-      downloadCsv(`rows-to-fix-${baseName}.csv`, header, csvRows);
-      toast({
-        title: "Rows exported",
-        description: `${csvRows.length} ${csvRows.length === 1 ? "row" : "rows"} saved to a CSV file.`,
-        variant: "success",
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Could not export the rows.";
-      setError(message);
-      toast({ title: "Export failed", description: message, variant: "error" });
-    } finally {
-      setExporting(false);
-    }
-  }
+    void handleCommit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savingCount, failedSaveIds.length, toast]);
 
   function chooseFile(selected: File | null) {
     if (!selected) {
@@ -861,7 +702,7 @@ export default function ImportReview() {
     saveTimers.current = {};
     saveInFlight.current = {};
     draftsRef.current = {};
-    if (rowsReloadTimer.current !== null) window.clearTimeout(rowsReloadTimer.current);
+    importAfterSaveRef.current = false;
     if (storageKey) window.localStorage.removeItem(storageKey);
     setSession(null);
     setFile(null);
@@ -911,28 +752,21 @@ export default function ImportReview() {
   const isCommitted = session?.status === "COMMITTED";
   const isPartiallyCommitted = session?.status === "PARTIALLY_COMMITTED";
   const missingCount = missingCategories.length + missingUnits.length;
-  const readyCount = session?.validRows ?? 0;
   const needsFixingCount = session ? session.invalidRows + session.duplicateRows + (session.failedRows ?? 0) : 0;
-  const canImport = (session?.status === "READY_FOR_REVIEW" || session?.status === "PARTIALLY_COMMITTED")
-    && readyCount > 0
+  const unimportedCount = session ? Math.max(0, session.totalRows - (session.importedRows ?? 0)) : 0;
+  const canImport = Boolean(session)
+    && unimportedCount > 0
+    && !isCommitted
     && !committing
     && !validating
-    && savingCount === 0;
-  const importLabel = committing
-    ? "Importing…"
-    : readyCount > 0
-      ? `Import ${readyCount.toLocaleString()} ${readyCount === 1 ? "row" : "rows"}`
-      : "Nothing ready to import";
-  const saveStatus = savingCount > 0
-    ? "Saving changes…"
-    : failedSaveIds.length > 0
-      ? `${failedSaveIds.length} row${failedSaveIds.length === 1 ? "" : "s"} not saved`
-      : "Changes save automatically";
-  const currentStep: 1 | 2 | 3 = isCommitted ? 3 : session ? 2 : 1;
-  const canSelectRows = Boolean(session)
-    && !isCommitted
+    && !uploading
+    && savingCount === 0
     && session?.status !== "PROCESSING"
     && session?.status !== "COMMITTING";
+  const importLabel = committing
+    ? "Checking and adding…"
+    : "Add and check rows";
+  const currentStep: 1 | 2 | 3 = isCommitted ? 3 : session ? 2 : 1;
 
   return (
     <section className="space-y-4">
@@ -1002,14 +836,9 @@ export default function ImportReview() {
                 {session ? (
                   <>
                     <div>
-                      <h2 className="text-base font-semibold text-slate-950 dark:text-white">
-                        {isCommitted ? "Import complete" : "Review rows before import"}
-                      </h2>
+                      <h2 className="text-base font-semibold text-slate-950 dark:text-white">Review and edit</h2>
                       <p className="mt-0.5 truncate text-xs font-medium text-slate-600 dark:text-neutral-300" title={session.fileName}>
                         {session.fileName}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {session.totalRows.toLocaleString()} rows · {saveStatus}
                       </p>
                     </div>
 
@@ -1040,48 +869,25 @@ export default function ImportReview() {
                       </div>
                     )}
 
-                    <div>
-                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-neutral-500">
-                        Filter rows
-                      </p>
-                      <ImportSummaryBar
-                        session={session}
-                        filter={filter}
-                        orientation="vertical"
-                        onChange={(next) => {
-                          flushAllPending();
-                          setFilter(next);
-                          setPage(1);
-                        }}
-                      />
-                    </div>
+                    <select
+                      aria-label="Filter rows"
+                      value={filter}
+                      onChange={(event) => {
+                        flushAllPending();
+                        setFilter(event.target.value as RowFilter);
+                        setPage(1);
+                      }}
+                      className="h-10 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
+                    >
+                      <option value="ALL">All rows</option>
+                      <option value="VALID">Ready to import</option>
+                      <option value="NEEDS_FIXING">Needs fixing</option>
+                      <option value="IMPORTED">Imported</option>
+                    </select>
 
                     {!isCommitted && (
-                      <div className="space-y-2">
-                        <Button className="w-full" disabled={!canImport} onClick={() => void handleCommit()}>
-                          {importLabel}
-                        </Button>
-                        <Button
-                          className="w-full"
-                          size="sm"
-                          variant="outline"
-                          disabled={validating || committing || savingCount > 0 || loadingLookups}
-                          onClick={() => void handleRevalidate()}
-                        >
-                          {validating ? "Checking…" : "Check all rows"}
-                        </Button>
-                      </div>
-                    )}
-
-                    {needsFixingCount > 0 && !isCommitted && (
-                      <Button
-                        className="w-full"
-                        size="sm"
-                        variant="outline"
-                        disabled={exporting || bulkSaving}
-                        onClick={() => void exportRowsToFix()}
-                      >
-                        {exporting ? "Preparing CSV…" : `Export ${needsFixingCount.toLocaleString()} ${needsFixingCount === 1 ? "row" : "rows"} to fix`}
+                      <Button className="w-full" disabled={!canImport} onClick={() => void handleCommit()}>
+                        {importLabel}
                       </Button>
                     )}
 
@@ -1092,7 +898,7 @@ export default function ImportReview() {
                       disabled={committing || discarding || validating}
                       onClick={() => setShowDiscardConfirmation(true)}
                     >
-                      Start another import
+                      Upload another file
                     </Button>
 
                     {error && (
@@ -1100,18 +906,11 @@ export default function ImportReview() {
                         {error}
                       </p>
                     )}
-
-                    <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                      Click any cell in the table to edit it. Changes save and are checked automatically. Category and Unit use options already in your catalog.
-                    </p>
                   </>
                 ) : (
                   <>
                     <div>
-                      <h2 className="text-base font-semibold text-slate-950 dark:text-white">Import products</h2>
-                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        Upload a file to check and edit every row before anything is added to your catalog.
-                      </p>
+                      <h2 className="text-base font-semibold text-slate-950 dark:text-white">Import file</h2>
                     </div>
                     <ImportUploadPanel
                       file={file}
@@ -1201,73 +1000,6 @@ export default function ImportReview() {
             </div>
           )}
 
-          {session && !isCommitted && selectedCount > 0 && (
-            <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-neutral-800 dark:bg-neutral-950 lg:flex-row lg:items-center lg:justify-between">
-              <span className="text-xs font-semibold text-slate-700 dark:text-neutral-200">
-                {selectedCount} {selectedCount === 1 ? "row" : "rows"} selected
-              </span>
-              <div className="flex flex-1 flex-wrap items-center gap-2 lg:justify-end">
-                <label className="sr-only" htmlFor="bulk-category">Apply category</label>
-                <select
-                  id="bulk-category"
-                  value={bulkCategory}
-                  disabled={bulkSaving || loadingLookups}
-                  onChange={(event) => setBulkCategory(event.target.value)}
-                  className="h-9 min-w-36 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
-                >
-                  <option value="">Choose category…</option>
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.name}>{category.name}</option>
-                  ))}
-                </select>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!bulkCategory || bulkSaving}
-                  onClick={() => void applyBulk("category", bulkCategory)}
-                >
-                  Apply category
-                </Button>
-
-                <span className="hidden h-5 w-px bg-slate-200 sm:block dark:bg-neutral-700" aria-hidden="true" />
-
-                <label className="sr-only" htmlFor="bulk-unit">Apply unit</label>
-                <select
-                  id="bulk-unit"
-                  value={bulkUnit}
-                  disabled={bulkSaving || loadingLookups}
-                  onChange={(event) => setBulkUnit(event.target.value)}
-                  className="h-9 min-w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
-                >
-                  <option value="">Choose unit…</option>
-                  {units.map((unit) => (
-                    <option key={unit.id} value={unit.name}>{unit.name}</option>
-                  ))}
-                </select>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!bulkUnit || bulkSaving}
-                  onClick={() => void applyBulk("unit", bulkUnit)}
-                >
-                  Apply unit
-                </Button>
-
-                <span className="text-xs text-slate-500 dark:text-neutral-400">
-                  {bulkProgress ? `Applying ${bulkProgress.done} of ${bulkProgress.total}…` : ""}
-                </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={bulkSaving}
-                  onClick={() => gridApiRef.current?.deselectAll()}
-                >
-                  Clear
-                </Button>
-              </div>
-            </div>
-          )}
-
           {error && !panelOpen && (
             <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">{error}</p>
           )}
@@ -1287,20 +1019,10 @@ export default function ImportReview() {
                 getRowId={(params) => params.data.id}
                 singleClickEdit
                 stopEditingWhenCellsLoseFocus
-                onGridReady={(event) => { gridApiRef.current = event.api; }}
-                rowSelection={canSelectRows ? {
-                  mode: "multiRow",
-                  checkboxes: true,
-                  headerCheckbox: true,
-                  enableClickSelection: false,
-                  isRowSelectable: (node) => Boolean(node.data) && node.data?.status !== "IMPORTED",
-                } : undefined}
-                selectionColumnDef={{ pinned: "left", width: 48, minWidth: 48, maxWidth: 48 }}
-                onSelectionChanged={(event) => setSelectedCount(event.api.getSelectedRows().length)}
                 onCellValueChanged={handleCellValueChanged}
                 overlayNoRowsTemplate={
                   !session
-                    ? "Your rows will appear here after you upload a file."
+                    ? ""
                     : loading
                       ? "Loading rows…"
                       : "No rows match these filters."
@@ -1395,7 +1117,7 @@ export default function ImportReview() {
         open={issueSnapshot !== null}
         onOpenChange={(open) => { if (!open) setIssueSnapshot(null); }}
         title={issueSnapshot ? `Row ${issueSnapshot.rowNumber} needs fixes` : "Row issues"}
-        description="Fix these fields directly in the grid. Your changes save automatically."
+        description="Fix these fields directly in the grid. Your changes save automatically and are rechecked when you import."
       >
         {issueSnapshot && (
           <ul className="space-y-2">

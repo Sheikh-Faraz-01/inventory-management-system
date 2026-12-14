@@ -42,9 +42,9 @@ The import workflow stores uploaded rows in PostgreSQL, validates them on the se
 - Parse rows incrementally and stage them in PostgreSQL.
 - Review rows in AG Grid without loading the entire import into the browser.
 - Use server-side pagination, status filtering, and SKU/name search.
-- Edit individual row values; each edit is saved to the server and rechecked automatically.
+- Edit individual row values; edits save automatically without revalidating.
 - Show field-level validation errors and duplicate-SKU results.
-- Commit valid rows in batches.
+- Check rows on upload and again when you press Import, then import the valid rows in batches.
 - Isolate row-level failures when a commit batch fails so successful rows can still be imported.
 - Correct failed or invalid rows and retry the remaining import.
 
@@ -56,13 +56,15 @@ The import workflow stores uploaded rows in PostgreSQL, validates them on the se
 - Account menu with user information, theme toggle, and logout.
 
 ### Chatbot assistant
-- Floating in-app chat widget available on the auth screen and main workspace.
-- Smooth open/close animation (not snappy).
-- Resizable from any edge/corner and draggable by the header; panel size/position is remembered in the browser.
-- Local previous-chat history (stored in browser `localStorage`): switch chats, start a new chat, and delete chats.
-- Interaction indicators: typing/status indicator, in-thread typing dots, send/disabled states, and unread badge when a reply arrives while closed.
-- Theme-aware UI that follows the app's existing light/dark neutral design.
-- Portable module design: frontend widget and backend reply service are separated so the chatbot can be extracted or integrated into another codebase.
+- Floating in-app chat widget available on the auth screen and main workspace, with a smooth open/close animation.
+- Resizable from any edge/corner and draggable by the header, plus a fullscreen toggle; panel size/position is remembered in the browser.
+- ChatGPT-style conversation sidebar: search, grouped history, pin, rename, duplicate, delete, clear-all confirmation, and text export.
+- Streaming assistant replies over Server-Sent Events, with stop, retry, regenerate, and edit-and-resend actions. Non-streaming JSON responses remain supported.
+- Markdown rendering with GFM tables, syntax-highlighted code blocks, and copy buttons for messages and code.
+- File attachments (images and text-based files) through the picker or drag-and-drop, voice input through the browser Web Speech API, and an optional model picker.
+- Local thumbs up/down feedback, typing indicators, unread badge, and suggested prompts on the empty screen.
+- Versioned browser storage that migrates older saved threads, prunes oversized history, and keeps the widget portable across products.
+- Pluggable backend provider: the default `generic` provider works without credentials, while an optional OpenAI-compatible provider can be enabled with environment variables.
 
 ## Technology stack
 
@@ -106,7 +108,7 @@ PostgreSQL
 - Authenticated routes resolve the session cookie and attach the trusted user and `tenantId` to the request context.
 - Business data queries are scoped to the authenticated tenant.
 - Import rows are stored in PostgreSQL; the frontend fetches only the requested page.
-- The chatbot widget calls `POST /api/chat`; the route delegates to a small backend chatbot service that currently returns a generic reply (ready to swap for a real AI/provider).
+- The chatbot widget calls `POST /api/chat` (streaming by default, JSON fallback) and `GET /api/chat/models` for the model picker. The route delegates to a provider-based backend chatbot service; the default `generic` provider streams a canned reply, and an optional OpenAI-compatible provider can be enabled with environment variables.
 
 ## Repository structure
 
@@ -117,6 +119,9 @@ inventory-management-system/
 │   │   ├── migrations/          # Database migration history
 │   │   └── schema.prisma        # PostgreSQL data model
 │   ├── src/
+│   │   ├── chatbot/
+│   │   │   ├── service.js        # Provider-based chat reply service
+│   │   │   └── README.md
 │   │   ├── lib/
 │   │   │   ├── import-parser.js # CSV/XLSX row parsing
 │   │   │   └── prisma.js        # Shared Prisma client
@@ -125,6 +130,7 @@ inventory-management-system/
 │   │   ├── routes/
 │   │   │   ├── auth.js
 │   │   │   ├── categories.js
+│   │   │   ├── chat.js          # Chat JSON/SSE and model endpoints
 │   │   │   ├── imports.js
 │   │   │   ├── products.js
 │   │   │   └── units.js
@@ -133,6 +139,7 @@ inventory-management-system/
 │   └── package.json
 ├── frontend/
 │   ├── src/
+│   │   ├── chatbot/             # Portable chat widget module (see its README)
 │   │   ├── components/
 │   │   │   ├── ui/              # Reusable UI, dialog, toast and form components
 │   │   │   ├── AuthScreen.tsx
@@ -202,6 +209,17 @@ Set the active tenant-aware API variables in `backend/.env`:
 DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE?schema=public"
 PORT=5001
 CLIENT_URL=http://localhost:5173
+```
+
+Optional chatbot provider configuration (omit these to keep the built-in `generic` provider):
+
+```env
+CHAT_PROVIDER=openai
+OPENAI_API_KEY=your-api-key
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_MODEL=gpt-4o-mini
+CHAT_MODELS=gpt-4o-mini,gpt-4o
+CHAT_SYSTEM_PROMPT=You are a concise inventory assistant. Use markdown when helpful.
 ```
 
 Then generate Prisma Client and apply the existing migrations to your development database:
@@ -285,6 +303,12 @@ Category and unit names in an import must match records already created for the 
 | `DATABASE_URL` | Yes | PostgreSQL connection string used by Prisma. |
 | `PORT` | No | Port used by the tenant-aware API. Defaults to `5001` when not set. |
 | `CLIENT_URL` | Yes for browser use | Exact frontend origin allowed by CORS and the trusted-origin check, e.g. `http://localhost:5173`. |
+| `CHAT_PROVIDER` | No | Chat backend provider: `generic` (default) or `openai` / `openai-compatible`. |
+| `OPENAI_API_KEY` | Only for `openai` | API key sent to the OpenAI-compatible endpoint. When missing, the backend logs a warning and falls back to `generic`. |
+| `OPENAI_BASE_URL` | No | OpenAI-compatible base URL. Defaults to `https://api.openai.com/v1`. |
+| `OPENAI_MODEL` | No | Default model for the OpenAI-compatible provider. Defaults to `gpt-4o-mini`. |
+| `CHAT_MODELS` | No | Comma-separated model IDs exposed by the model picker. Defaults to the single `OPENAI_MODEL`. |
+| `CHAT_SYSTEM_PROMPT` | No | System prompt prepended to OpenAI-compatible requests. |
 
 The current tenant-aware Express/Prisma API uses `PORT` for its listening port. Legacy MongoDB and session-secret settings are not required by this API.
 
@@ -294,7 +318,7 @@ The current tenant-aware Express/Prisma API uses `PORT` for its listening port. 
 |---|---:|---|
 | `VITE_TENANT_API_URL` | Yes | Base URL for the current authentication, catalog, and import API, including the `/api` suffix. |
 
-The frontend uses `VITE_TENANT_API_URL` as its single backend base URL for authentication, catalog, and import requests. No legacy `VITE_API_URL` fallback is used.
+The frontend uses `VITE_TENANT_API_URL` as its single backend base URL for authentication, catalog, and import requests. No legacy `VITE_API_URL` fallback is used. The chat widget derives its default endpoint from the same base URL (`${VITE_TENANT_API_URL}/chat`) and can also be pointed at another service through its `config.apiUrl` prop.
 
 Do not commit real `.env` files or expose database credentials. In deployment, set these variables in the hosting providers' environment configuration. `CLIENT_URL` must exactly match the deployed frontend origin (scheme and hostname, with no path or trailing slash), and `VITE_TENANT_API_URL` must point to the deployed backend's `/api` base URL.
 
@@ -379,14 +403,13 @@ After upload, the browser does not receive all staged rows. The review screen re
 3. Open the import workspace. The collapsible left panel holds the upload form, row filters, and import actions; the main area is the editable row table.
 4. Select a CSV or XLSX file in the panel and upload it.
 5. The backend creates an import session, parses the file, and stages rows in batches.
-6. Validation runs automatically. The server checks required fields, numeric formats, category/unit references, and duplicate SKUs.
+6. Validation runs automatically after upload. The server checks required fields, numeric formats, category/unit references, and duplicate SKUs.
 7. Review rows in the paginated grid. The panel's summary chips (All rows, Ready to import, Needs fixing, Imported) filter the list, and SKU/name search narrows it further.
-8. Edit any cell. The edit is saved and that row is rechecked automatically; if a SKU change affects another row, both rows are updated. No separate save or revalidate step is needed.
-9. Use the row checkboxes to select several rows, then apply a category or unit to all of them at once. Each selected row is saved and rechecked with the same rules as an individual edit.
-10. Import the ready rows from the panel. The backend processes valid rows in batches of 100.
-11. If a batch fails, its rows are retried individually to isolate failures. Successful rows remain imported; failed rows are marked for correction and retry.
-12. If you want to correct values offline, use **Export N rows to fix** in the panel to download those rows with their current issue messages, then re-upload the corrected file as a new import.
-13. Correct remaining invalid, duplicate, or failed rows and import again as appropriate.
+8. Edit any cell. Edits save automatically to the server but are not revalidated; the edited cell's old error highlight clears locally and the row keeps its last checked status until you import.
+9. Press **Import & check N rows** in the panel. The server rechecks every unimported row with the shared rules, then imports the rows that pass in batches of 100.
+10. If a batch fails, its rows are retried individually to isolate failures. Successful rows remain imported; failed rows remain staged for correction and retry.
+11. If no rows pass the checks, the checked session is returned and the panel switches to the **Needs fixing** filter so you can correct the highlighted rows.
+12. Correct remaining invalid, duplicate, or failed rows and press Import again. Rows that pass are imported; the rest stay in the review table.
 
 SKU duplicates are checked within the uploaded import and against products already in the same tenant's catalog. Duplicate SKU matching trims surrounding whitespace and ignores case. Duplicate barcodes are allowed. An upload always creates a new import session; uploading the same file again does not reopen an earlier session.
 
@@ -401,7 +424,7 @@ A ready-to-use example file is available at [`sample-data/inventory-sample.csv`]
 3. Open **CSV / Excel Import** and upload `sample-data/inventory-sample.csv`.
 4. The file includes example categories and units such as `Electronics`, `Office Supplies`, `Piece`, `Pack`, and `Set`. These are sample lookup values, not automatically preloaded into a new business.
 5. If those categories or units do not exist in the signed-in business catalogue, use the **Create them** action in the missing-options banner to add them. You can also create them manually in Product Catalog.
-6. Review validation results, correct any issues if needed, and import the ready rows. Edits are saved and rechecked automatically.
+6. Review validation results, correct any issues if needed, and press **Import & check** to import the ready rows. Edits save automatically but are only rechecked on import.
 
 The sample file is safe to reuse for testing in a fresh business account. If you upload it again after importing the same SKUs, the existing products will be reported as duplicate SKUs, because SKU is unique within a business.
 
@@ -409,7 +432,7 @@ The sample file is safe to reuse for testing in a fresh business account. If you
 
 The frontend stores the active import session ID in browser `localStorage`, scoped by tenant. When the user returns or refreshes the page, the frontend requests that session from the backend and reloads its saved rows from PostgreSQL.
 
-Cell edits are saved to the server automatically a moment after you finish typing, then rechecked in the same request. If a save fails, the typed value stays in the grid, the row is marked **Not saved · Retry**, and the banner offers a retry. Edits waiting on the short auto-save delay are flushed when you change pages, filters, or leave the screen. Only the page load itself is not persisted locally.
+Cell edits are saved to the server automatically a moment after you finish typing. Saving does not revalidate the row; rows are checked on upload and again when you press Import. If a save fails, the typed value stays in the grid, the row is marked **Not saved · Retry**, and the banner offers a retry. Edits waiting on the short auto-save delay are flushed when you change pages, filters, or leave the screen. Only the page load itself is not persisted locally.
 
 The stored session ID is a convenience for reopening the active import; it is not a backup of the import data. Saved import rows remain in PostgreSQL until the import is discarded or removed through the application's workflow.
 
@@ -508,9 +531,10 @@ Example product JSON body:
 | POST | `/imports` | Upload one CSV/XLSX file as multipart form field `file` and stage its rows. |
 | GET | `/imports/:id` | Retrieve an import session and its counters. |
 | GET | `/imports/:id/rows` | Retrieve one page of staged rows. |
-| PATCH | `/imports/:id/rows/:rowId` | Save one row, recheck it (and any rows sharing its old or new SKU), and return the refreshed session counters. |
-| POST | `/imports/:id/validate` | Recheck every unimported row and refresh statuses and counters. |
-| POST | `/imports/:id/commit` | Commit rows currently marked valid. |
+| PATCH | `/imports/:id/rows/:rowId` | Save one row's edited data without validating or recomputing counters. |
+| POST | `/imports/:id/import` | Check every unimported row, then import the valid rows in batches; returns 409 with the checked session when nothing is ready. |
+| POST | `/imports/:id/validate` | Internal/shared helper: recheck every unimported row and refresh statuses and counters. |
+| POST | `/imports/:id/commit` | Commit rows currently marked valid (used after an explicit validation). |
 | DELETE | `/imports/:id` | Discard an unfinished import session. |
 
 Row-list query parameters:
@@ -542,7 +566,52 @@ A row update sends a `data` object containing the row's edited source values:
 }
 ```
 
-The edit endpoint saves the supplied row data and immediately rechecks it using the same rules as a full validation. It also rechecks sibling rows that shared the row's previous or new SKU, updates the session counters, and returns the edited row, any sibling rows, and the refreshed session. A failed save leaves the row unchanged and returns an error that the UI surfaces with a retry action.
+The edit endpoint saves the supplied row data without validating it. It returns the saved row and the refreshed session summary. A failed save leaves the row unchanged and returns an error that the UI surfaces with a retry action. Rows are checked on upload and again when the client calls `POST /imports/:id/import`.
+
+### Chat
+
+The chat routes are not tenant-authenticated. They accept a message, optional prior history, optional request context, an optional model, and optional attachments, then delegate to the configured provider.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/chat/models` | List models exposed by the active provider. Returns an empty array for the default `generic` provider. |
+| POST | `/chat` | Generate a reply. Streams over Server-Sent Events when requested; otherwise returns JSON. |
+
+JSON request body:
+
+```json
+{
+  "message": "Summarize my low-stock products.",
+  "history": [
+    { "role": "user", "content": "Earlier question" },
+    { "role": "assistant", "content": "Earlier answer" }
+  ],
+  "context": { "page": "catalog" },
+  "model": "gpt-4o-mini",
+  "stream": false
+}
+```
+
+`history` is limited to the 20 most recent valid turns, and `message` is capped at 2000 characters. Send only prior turns in `history`; the current message belongs in `message`.
+
+JSON response:
+
+```json
+{ "success": true, "reply": "…", "model": "generic" }
+```
+
+Streaming: send `"stream": true` or `Accept: text/event-stream`. The response uses these SSE events:
+
+| Event | Data |
+|---|---|
+| `start` | `{ "ok": true }` |
+| `delta` | `{ "delta": "next text chunk" }` |
+| `done` | `{ "reply": "full text", "model": "…", "usage": { … } }` |
+| `error` | `{ "message": "…" }` |
+
+The stream also ends with a `data: [DONE]` line and periodic `: ping` comments every 15 seconds. If the client disconnects, the provider request is aborted.
+
+Attachments: send the request as multipart form data using the `files` field (up to 5 files, 10 MB each). Images (`png`, `jpeg`, `webp`, `gif`) are forwarded as data URLs; text-based files and common source/extension types are forwarded as UTF-8 text (truncated to 100,000 characters per file). JSON fields such as `message`, `history`, `context`, `model`, and `stream` can be sent alongside the files as form fields.
 
 ### Error responses
 
@@ -588,7 +657,7 @@ Run commands from the indicated directory.
 - There is currently no configured Vitest test script or automated test suite in the package scripts. Vitest coverage has been deferred.
 - The backend `build` script performs JavaScript syntax checks; it is not a full automated test suite.
 - The frontend `build` script performs TypeScript build checks and a Vite production build.
-- Manually verify registration/login/logout, tenant separation, catalog CRUD, CSV/XLSX upload, validation, row editing/saving, pagination/filter/search, commit, and retry of failed rows after making changes.
+- Manually verify registration/login/logout, tenant separation, catalog CRUD, CSV/XLSX upload validation, row editing/saving, pagination/filter/search, **Import & check** (including partial imports), and retry of failed rows after making changes.
 - Uploads are capped at 50 MB and the backend temporarily holds the uploaded file buffer in memory. This is not an unbounded streaming-to-disk upload implementation.
 - The XLSX importer reads the first worksheet only.
 - The sample CSV demonstrates the current import format. Category and unit lookup records must exist in the active tenant; the import workflow can help create missing values.
