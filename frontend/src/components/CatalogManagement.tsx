@@ -149,40 +149,6 @@ export default function CatalogManagement() {
         delete productDrafts.current[productId];
         setProducts((current) => current.map((product) => product.id === productId ? result.product : product));
         setProductSaveState((current) => { const next = { ...current }; delete next[productId]; return next; });
-      } else {
-        const remaining = productDrafts.current[productId];
-        if (remaining) {
-          productDrafts.current[productId] = remaining;
-          setProducts((current) => current.map((product) => product.id === productId ? { ...result.product, ...remaining,
-            category: categories.find((item) => item.id === (remaining.categoryId ?? result.product.categoryId)) ?? result.product.category,
-            unit: units.find((item) => item.id === (remaining.unitId ?? result.product.unitId)) ?? result.product.unit,
-          } : product));
-        }
-      }
-    } catch (error) {
-      setProductSaveState((current) => ({ ...current, [productId]: "error" }));
-      notifyError(error);
-    } finally {
-      productSaveInFlight.current[productId] = false;
-      if (productDrafts.current[productId] && productDrafts.current[productId] !== patch) {
-        void flushProductDraft(productId);
-      }
-    }
-  }, [categories, units]);
-  
-
-  const flushProductDraft = useCallback(async function flushProductDraft(productId: string) {
-    const patch = productDrafts.current[productId];
-    if (!patch || productSaveInFlight.current[productId]) return;
-    productSaveInFlight.current[productId] = true;
-    const snapshot = { ...patch };
-    setProductSaveState((current) => ({ ...current, [productId]: "saving" }));
-    try {
-      const result = await updateProduct(productId, snapshot);
-      if (productDrafts.current[productId] === patch) {
-        delete productDrafts.current[productId];
-        setProducts((current) => current.map((product) => product.id === productId ? result.product : product));
-        setProductSaveState((current) => { const next = { ...current }; delete next[productId]; return next; });
       }
     } catch (error) {
       setProductSaveState((current) => ({ ...current, [productId]: "error" }));
