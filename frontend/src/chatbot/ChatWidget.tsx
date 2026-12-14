@@ -547,24 +547,7 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
           ) : null}
 
           <div className="relative min-h-0 flex-1 overflow-hidden">
-            {isWide && sidebarOpen ? (
-              <Sidebar
-                threads={chat.threads}
-                activeId={chat.activeId}
-                labels={cfg.labels}
-                search={search}
-                onSearchChange={setSearch}
-                onNewChat={handleNewChat}
-                onOpenThread={chat.openThread}
-                onRenameThread={chat.renameThread}
-                onPinThread={chat.pinThread}
-                onDuplicateThread={chat.duplicateThread}
-                onDeleteThread={chat.deleteThread}
-                className="cb-fade-in absolute inset-y-0 left-0 z-20 w-[280px] border-r border-[var(--cb-border)]"
-              />
-            ) : null}
-
-            {!isWide && sidebarOpen ? (
+            {sidebarOpen ? (
               <div className="absolute inset-0 z-30">
                 <button
                   type="button"
@@ -587,7 +570,9 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
                   onPinThread={chat.pinThread}
                   onDuplicateThread={chat.duplicateThread}
                   onDeleteThread={chat.deleteThread}
-                  className="cb-slide-in-left absolute inset-y-0 left-0 z-10 w-[85%] max-w-[300px] border-r border-[var(--cb-border)] shadow-2xl"
+                  className={`cb-slide-in-left absolute inset-y-0 left-0 z-10 border-r border-[var(--cb-border)] shadow-2xl ${
+                    isWide ? "w-[280px]" : "w-[85%] max-w-[300px]"
+                  }`}
                 />
               </div>
             ) : null}
