@@ -17,7 +17,6 @@ import { useChat } from "./useChat";
 import type { ChatAttachmentInput, ChatStorage, ChatWidgetProps } from "./types";
 import { copyText, revokeAttachmentPreview } from "./utils";
 import { Composer } from "./ui/Composer";
-import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { Header } from "./ui/Header";
 import { Icon } from "./ui/Icons";
 import { MessageList } from "./ui/MessageList";
@@ -146,7 +145,6 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [attachments, setAttachments] = useState<ChatAttachmentInput[]>([]);
-  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [dragActive, setDragActive] = useState(false);
 
   const chat = useChat(cfg, { isOpen: open });
@@ -184,7 +182,6 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
     if (animTimer.current) window.clearTimeout(animTimer.current);
     setOpen(false);
     setVisible(false);
-    setConfirmDeleteAll(false);
     animTimer.current = window.setTimeout(() => setRenderPanel(false), ANIM_MS);
   }, []);
 
@@ -217,7 +214,6 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (confirmDeleteAll) return;
       if (!isWide && sidebarOpen) {
         setSidebarOpen(false);
         return;
@@ -230,7 +226,7 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [closePanel, confirmDeleteAll, fullscreen, isWide, open, sidebarOpen]);
+  }, [closePanel, fullscreen, isWide, open, sidebarOpen]);
 
   useEffect(() => {
     return () => {
@@ -565,8 +561,6 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
                   onPinThread={chat.pinThread}
                   onDuplicateThread={chat.duplicateThread}
                   onDeleteThread={chat.deleteThread}
-                  onExport={chat.exportActiveChat}
-                  onRequestDeleteAll={() => setConfirmDeleteAll(true)}
                   className="cb-fade-in w-[280px] shrink-0 border-r border-[var(--cb-border)]"
                 />
               ) : (
@@ -591,8 +585,6 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
                     onPinThread={chat.pinThread}
                     onDuplicateThread={chat.duplicateThread}
                     onDeleteThread={chat.deleteThread}
-                    onExport={chat.exportActiveChat}
-                    onRequestDeleteAll={() => setConfirmDeleteAll(true)}
                     className="cb-slide-in-left absolute inset-y-0 left-0 z-30 w-[85%] max-w-[300px] border-r border-[var(--cb-border)] shadow-2xl"
                   />
                 </>
@@ -657,19 +649,6 @@ export function ChatWidget({ config, className = "" }: ChatWidgetProps) {
             </div>
           ) : null}
 
-          <ConfirmDialog
-            open={confirmDeleteAll}
-            title={cfg.labels.deleteAllTitle}
-            description={cfg.labels.deleteAllDescription}
-            confirmLabel={cfg.labels.deleteAll}
-            cancelLabel={cfg.labels.cancel}
-            destructive
-            onConfirm={() => {
-              chat.deleteAllThreads();
-              setConfirmDeleteAll(false);
-            }}
-            onCancel={() => setConfirmDeleteAll(false)}
-          />
         </section>
       ) : null}
 
