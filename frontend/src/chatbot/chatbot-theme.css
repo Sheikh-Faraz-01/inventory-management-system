@@ -10,85 +10,111 @@
  */
 
 .cb-root {
-  --cb-bg: #ffffff;
-  --cb-bg-elevated: #f7f7f7;
-  --cb-surface: #f1f1f1;
-  --cb-surface-strong: #e7e7e7;
-  --cb-fg: #0d0d0d;
-  --cb-muted: #6b6b6b;
-  --cb-muted-strong: #4a4a4a;
-  --cb-border: #e6e6e6;
-  --cb-border-strong: #d4d4d4;
-  --cb-accent: #0d0d0d;
+  /* SadaHisab chatbot palette — scoped to this widget only. */
+  --cb-bg: #fff6f9;
+  --cb-bg-elevated: #f1f0f6;
+  --cb-surface: #f1f0f6;
+  --cb-surface-strong: #eaf2fa;
+  --cb-fg: #35465d;
+  --cb-muted: #8a9bad;
+  --cb-muted-strong: #64788f;
+  --cb-border: #c9dff0;
+  --cb-border-strong: #a9cce5;
+  --cb-accent: #2bafee;
   --cb-accent-fg: #ffffff;
-  --cb-hover: rgba(0, 0, 0, 0.055);
-  --cb-user-bg: #f4f4f4;
-  --cb-user-fg: #0d0d0d;
-  --cb-danger: #dc2626;
-  --cb-danger-soft: #fef2f2;
-  --cb-success: #15803d;
-  --cb-ring: rgba(0, 0, 0, 0.18);
-  --cb-shadow: 0 26px 70px -26px rgba(0, 0, 0, 0.42);
-  --cb-code-bg: #f6f8fa;
-  --cb-code-header: #eef1f4;
-  --cb-scrim: rgba(0, 0, 0, 0.32);
+  --cb-icons: #2683ff;
+  --cb-highlight: #ff2e63;
+  --cb-hover: rgba(43, 175, 238, 0.09);
+  --cb-user-bg: #eaf2fa;
+  --cb-user-fg: #35465d;
+  --cb-danger: #ff2e63;
+  --cb-danger-soft: rgba(255, 46, 99, 0.10);
+  --cb-success: #16865b;
+  --cb-ring: rgba(43, 175, 238, 0.32);
+  --cb-shadow: 0 26px 70px -26px rgba(53, 70, 93, 0.28);
+  --cb-code-bg: #f1f0f6;
+  --cb-code-header: #eaf2fa;
+  --cb-scrim: rgba(27, 27, 27, 0.32);
 
-  --cb-hl-text: #24292f;
-  --cb-hl-comment: #6e7781;
-  --cb-hl-keyword: #cf222e;
-  --cb-hl-string: #0a3069;
-  --cb-hl-number: #0550ae;
-  --cb-hl-title: #8250df;
-  --cb-hl-function: #8250df;
-  --cb-hl-builtin: #953800;
-  --cb-hl-attr: #0550ae;
-  --cb-hl-tag: #116329;
-  --cb-hl-meta: #6e7781;
-  --cb-hl-addition: #116329;
-  --cb-hl-deletion: #cf222e;
+  --cb-hl-text: #35465d;
+  --cb-hl-comment: #8a9bad;
+  --cb-hl-keyword: #d6335f;
+  --cb-hl-string: #126b9c;
+  --cb-hl-number: #2683ff;
+  --cb-hl-title: #7854a6;
+  --cb-hl-function: #7854a6;
+  --cb-hl-builtin: #a04d24;
+  --cb-hl-attr: #126b9c;
+  --cb-hl-tag: #16865b;
+  --cb-hl-meta: #8a9bad;
+  --cb-hl-addition: #16865b;
+  --cb-hl-deletion: #d6335f;
 
   color-scheme: light;
 }
 
 .cb-root[data-cb-theme="dark"] {
-  --cb-bg: #212121;
-  --cb-bg-elevated: #171717;
-  --cb-surface: #2f2f2f;
-  --cb-surface-strong: #3a3a3a;
-  --cb-fg: #ececec;
-  --cb-muted: #a3a3a3;
+  --cb-bg: #1b1b1b;
+  --cb-bg-elevated: #282828;
+  --cb-surface: #282828;
+  --cb-surface-strong: #333333;
+  --cb-fg: #f5f5f5;
+  --cb-muted: #a5a5a5;
   --cb-muted-strong: #c4c4c4;
-  --cb-border: #3a3a3a;
-  --cb-border-strong: #4d4d4d;
-  --cb-accent: #ffffff;
-  --cb-accent-fg: #0d0d0d;
-  --cb-hover: rgba(255, 255, 255, 0.07);
-  --cb-user-bg: #303030;
+  --cb-border: #505050;
+  --cb-border-strong: #666666;
+  --cb-accent: #00a8f5;
+  --cb-accent-fg: #101820;
+  --cb-icons: #2683ff;
+  --cb-highlight: #ff2e63;
+  --cb-hover: rgba(0, 168, 245, 0.12);
+  --cb-user-bg: #333333;
   --cb-user-fg: #f5f5f5;
-  --cb-danger: #f87171;
-  --cb-danger-soft: rgba(248, 113, 113, 0.12);
-  --cb-success: #4ade80;
-  --cb-ring: rgba(255, 255, 255, 0.22);
+  --cb-danger: #ff5b83;
+  --cb-danger-soft: rgba(255, 46, 99, 0.14);
+  --cb-success: #54d6a0;
+  --cb-ring: rgba(0, 168, 245, 0.38);
   --cb-shadow: 0 32px 80px -30px rgba(0, 0, 0, 0.8);
-  --cb-code-bg: #0d1117;
-  --cb-code-header: #161b22;
-  --cb-scrim: rgba(0, 0, 0, 0.55);
+  --cb-code-bg: #202020;
+  --cb-code-header: #282828;
+  --cb-scrim: rgba(0, 0, 0, 0.58);
 
-  --cb-hl-text: #e6edf3;
-  --cb-hl-comment: #8b949e;
-  --cb-hl-keyword: #ff7b72;
-  --cb-hl-string: #a5d6ff;
-  --cb-hl-number: #79c0ff;
+  --cb-hl-text: #f5f5f5;
+  --cb-hl-comment: #a5a5a5;
+  --cb-hl-keyword: #ff7b9a;
+  --cb-hl-string: #8bd5ff;
+  --cb-hl-number: #6bbcff;
   --cb-hl-title: #d2a8ff;
   --cb-hl-function: #d2a8ff;
-  --cb-hl-builtin: #ffa657;
-  --cb-hl-attr: #79c0ff;
-  --cb-hl-tag: #7ee787;
-  --cb-hl-meta: #8b949e;
-  --cb-hl-addition: #aff5b4;
-  --cb-hl-deletion: #ffdcd7;
+  --cb-hl-builtin: #ffb27a;
+  --cb-hl-attr: #8bd5ff;
+  --cb-hl-tag: #75e0a8;
+  --cb-hl-meta: #a5a5a5;
+  --cb-hl-addition: #75e0a8;
+  --cb-hl-deletion: #ff9bb2;
 
   color-scheme: dark;
+}
+
+/* Keep native form controls and text inputs readable in either widget theme. */
+.cb-root input,
+.cb-root textarea,
+.cb-root select {
+  color: var(--cb-fg);
+  caret-color: var(--cb-accent);
+  color-scheme: inherit;
+}
+
+.cb-root input::placeholder,
+.cb-root textarea::placeholder {
+  color: var(--cb-muted);
+  opacity: 1;
+}
+
+.cb-root input:focus,
+.cb-root textarea:focus,
+.cb-root select:focus {
+  outline-color: var(--cb-ring);
 }
 
 .cb-root ::selection {
