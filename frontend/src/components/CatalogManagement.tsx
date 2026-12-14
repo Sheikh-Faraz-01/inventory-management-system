@@ -36,7 +36,7 @@ type DraftGridRow = {
 };
 type ProductGridRow = (CatalogProduct & { rowType: "product" }) | DraftGridRow;
 
-const validMoney = (value: unknown) => typeof value === "string" && /^\\d{1,10}(\\.\\d{1,2})?$/.test(value.trim());
+const validMoney = (value: unknown) => typeof value === "string" && /^\d{1,10}(\.\d{1,2})?$/.test(value.trim());
 const fieldIsInvalid = (field: keyof ProductInput, value: unknown) => {
   if (field === "quantity") return value === null || value === undefined || value === "" || !Number.isSafeInteger(Number(value)) || Number(value) < 0;
   if (field === "costPrice" || field === "sellingPrice") return !validMoney(value);
