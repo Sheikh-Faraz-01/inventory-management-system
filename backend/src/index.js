@@ -7,6 +7,7 @@ import authRoutes from "./routes/auth.js";
 import categoryRoutes from "./routes/categories.js";
 import unitRoutes from "./routes/units.js";
 import productRoutes from "./routes/products.js";
+import productDraftRoutes from "./routes/product-drafts.js";
 import importRoutes from "./routes/imports.js";
 import chatRoutes from "./routes/chat.js";
 
@@ -49,6 +50,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/units", unitRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/product-drafts", productDraftRoutes);
 app.use("/api/imports", importRoutes);
 app.use("/api/chat", chatRoutes);
 
