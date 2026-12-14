@@ -258,10 +258,6 @@ export default function CatalogManagement() {
     setPendingDelete({ kind, id });
   }
 
-  function removeProduct(id: string) {
-    setPendingDelete({ kind: "product", id });
-  }
-
   function removeSelectedProducts() {
     if (!selectedProductIds.length) return;
     setPendingDelete({ kind: "product", id: "", ids: selectedProductIds });
@@ -316,6 +312,7 @@ export default function CatalogManagement() {
       </div>
 
       {section === "products" && <>
+        <ProductDraftManager categories={categories} units={units} />
         <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <Input className="sm:max-w-sm" placeholder="Search by SKU, barcode, or product name..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
           <div className="flex items-center gap-2">
