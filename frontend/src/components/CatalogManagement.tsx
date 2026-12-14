@@ -128,7 +128,7 @@ export default function CatalogManagement() {
       notifyError(error);
     } finally {
       productSaveInFlight.current[productId] = false;
-      if (productDrafts.current[productId] && productDrafts.current[productId] !== snapshot) {
+      if (productDrafts.current[productId] && productDrafts.current[productId] !== patch) {
         void flushProductDraft(productId);
       }
     }
