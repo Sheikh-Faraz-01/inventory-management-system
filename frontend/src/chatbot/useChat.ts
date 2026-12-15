@@ -718,11 +718,43 @@ export function useChat(
       revokeAttachments(deletedMessages);
       for (const id of idsToDelete) pendingFilesRef.current.delete(id);
 
+      const remainingMessages = thread.messages.filter(
+        (item) => !idsToDelete.has(item.id),
+      );
+      const hasRemainingPrompt = remainingMessages.some(
+        (item) => item.role === "user",
+      );
+
+      if (!hasRemainingPrompt) {
+        // Once the last user prompt is removed, remove the conversation itself
+        // instead of leaving an empty or assistant-only chat in the sidebar.
+        revokeAttachments(remainingMessages);
+        for (const item of remainingMessages) {
+          pendingFilesRef.current.delete(item.id);
+        }
+        setState((prev) => {
+          const threads = prev.threads.filter((item) => item.id !== threadId);
+          const fresh = makeThread(cfg.greeting);
+          const nextThreads = threads.length ? threads : [fresh];
+          const activeId =
+            prev.activeId === threadId
+              ? (threads[0]?.id ?? fresh.id)
+              : prev.activeId;
+          return {
+            ...prev,
+            threads: nextThreads,
+            activeId,
+            drafts: { ...prev.drafts, [threadId]: undefined },
+          };
+        });
+        return;
+      }
+
       updateThreadMessages(threadId, (items) =>
         items.filter((item) => !idsToDelete.has(item.id)),
       );
     },
-    [revokeAttachments, updateThreadMessages],
+    [cfg.greeting, revokeAttachments, updateThreadMessages],
   );
 
   const setFeedback = useCallback(
