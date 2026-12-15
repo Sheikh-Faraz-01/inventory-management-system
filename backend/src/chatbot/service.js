@@ -444,24 +444,8 @@ function createGeminiProvider(settings) {
   };
 }
 export function resolveProviderFromEnv() {
-  const requested = (process.env.CHAT_PROVIDER || "generic").trim().toLowerCase();
-  if (requested === "gemini") {
-    const settings = readGeminiSettings();
-    if (!settings.apiKey) {
-      throw new ChatProviderError("CHAT_PROVIDER is set to gemini but GEMINI_API_KEY is missing. Add GEMINI_API_KEY to backend/.env and restart the server.", { status: 503, code: "missing_gemini_api_key" });
-    }
-    return createGeminiProvider(settings);
-  }
-  if (requested === "openai" || requested === "openai-compatible") {
-    const settings = readOpenAISettings();
-    if (!settings.apiKey) {
-      console.warn(
-        "[chatbot] CHAT_PROVIDER is set to openai but OPENAI_API_KEY is missing. Falling back to the generic provider.",
-      );
-      return createGenericProvider();
-    }
-    return createOpenAIProvider(settings);
-  }
+  // Temporarily use the built-in demo response for all requests.
+  // API providers remain in this file but are disabled until explicitly re-enabled.
   return createGenericProvider();
 }
 
