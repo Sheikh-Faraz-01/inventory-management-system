@@ -1,4 +1,5 @@
 import type { ChatLabels, ChatSuggestion } from "../types";
+import sadaHisabLogo from "../../assets/Sada Hisab Logo.png";
 import { Icon } from "./Icons";
 
 type WelcomeProps = {
@@ -10,8 +11,12 @@ type WelcomeProps = {
 export function Welcome({ labels, suggestions, onSelectSuggestion }: WelcomeProps) {
   return (
     <div className="flex min-h-full w-full flex-col items-center justify-center px-4 py-8 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full border border-[var(--cb-border)] bg-[var(--cb-surface)] text-[var(--cb-fg)]">
-        <Icon name="sparkle" className="size-6" />
+      <div className="flex size-12 items-center justify-center overflow-hidden rounded-full">
+        <img
+          src={sadaHisabLogo}
+          alt="Sada Hisab"
+          className="size-full object-contain"
+        />
       </div>
       <h2 className="mt-4 text-xl font-semibold tracking-tight text-[var(--cb-fg)]">
         {labels.welcomeTitle}
