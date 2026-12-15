@@ -8,7 +8,7 @@ import { Icon, type IconName } from "./Icons";
 type MessageItemProps = {
   message: ChatMessage;
   isUser: boolean;
-  isLastAssistant: boolean;
+  isLastUser: boolean;
   isSending: boolean;
   labels: ChatLabels;
   renderMarkdown?: (content: string) => ReactNode;
@@ -54,7 +54,7 @@ function ActionButton({
 export function MessageItem({
   message,
   isUser,
-  isLastAssistant,
+  isLastUser,
   isSending,
   labels,
   renderMarkdown,
@@ -102,7 +102,24 @@ export function MessageItem({
         label={labels.copy}
         onClick={() => onCopy(message.content)}
       />
-      {!isUser ? (
+      {isUser ? (
+        <>
+          <ActionButton icon="edit" label={labels.edit} onClick={beginEdit} />
+          <ActionButton
+            icon="trash"
+            label={labels.deleteMessage}
+            danger
+            onClick={() => onDelete(message.id)}
+          />
+          {isLastUser && !isSending ? (
+            <ActionButton
+              icon="refresh"
+              label={labels.regenerate}
+              onClick={onRegenerate}
+            />
+          ) : null}
+        </>
+      ) : (
         <>
           <ActionButton
             icon="thumbUp"
@@ -120,22 +137,8 @@ export function MessageItem({
               onFeedback(message.id, message.feedback === "down" ? null : "down")
             }
           />
-          {isLastAssistant && !isSending ? (
-            <ActionButton
-              icon="refresh"
-              label={labels.regenerate}
-              onClick={onRegenerate}
-            />
-          ) : null}
         </>
-      ) : null}
-      <ActionButton icon="edit" label={labels.edit} onClick={beginEdit} />
-      <ActionButton
-        icon="trash"
-        label={labels.deleteMessage}
-        danger
-        onClick={() => onDelete(message.id)}
-      />
+      )}
     </div>
   ) : null;
 
