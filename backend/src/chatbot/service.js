@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Chatbot service (portable core).
  *
  * This file owns provider selection and the reply-generation contract. The
@@ -341,18 +341,111 @@ function createOpenAIProvider(settings) {
   };
 }
 
-export function resolveProviderFromEnv() {
-  const requested = (process.env.CHAT_PROVIDER || "generic").trim().toLowerCase();
-  if (requested === "openai" || requested === "openai-compatible") {
-    const settings = readOpenAISettings();
-    if (!settings.apiKey) {
-      console.warn(
-        "[chatbot] CHAT_PROVIDER is set to openai but OPENAI_API_KEY is missing. Falling back to the generic provider.",
-      );
-      return createGenericProvider();
+function readGeminiSettings() {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+  const systemPrompt = process.env.CHAT_SYSTEM_PROMPT?.trim() || DEFAULT_SYSTEM_PROMPT;
+  const configuredModels = (process.env.CHAT_MODELS || "").split(",").map((item) => item.trim()).filter(Boolean);
+  const modelIds = configuredModels.length ? configuredModels : [model];
+  return { apiKey, model, systemPrompt, models: modelIds.map((id) => ({ id, label: id })) };
+}
+
+function buildGeminiContents(input) {
+  const contents = input.history.map((item) => ({
+    role: item.role === "assistant" ? "model" : "user",
+    parts: [{ text: item.content }],
+  }));
+  const parts = [];
+  if (input.message) parts.push({ text: input.message });
+  for (const attachment of input.attachments) {
+    if (attachment.kind === "image" && typeof attachment.dataUrl === "string") {
+      const match = attachment.dataUrl.match(/^data:([^;,]+);base64,(.+)$/s);
+      if (match) parts.push({ inline_data: { mime_type: match[1], data: match[2] } });
+    } else if (attachment.kind === "text" && typeof attachment.text === "string") {
+      parts.push({ text: "--- Attached file: " + attachment.name + " ---\n" + attachment.text + "\n--- End of file: " + attachment.name + " ---" });
     }
-    return createOpenAIProvider(settings);
   }
+  if (!parts.length) parts.push({ text: "Please analyze the attached file(s)." });
+  if (input.context && Object.keys(input.context).length > 0) {
+    try {
+      const contextText = JSON.stringify(input.context);
+      if (contextText.length <= 2000) parts.unshift({ text: "Request context: " + contextText });
+    } catch { /* Ignore unserializable optional context. */ }
+  }
+  contents.push({ role: "user", parts });
+  return contents;
+}
+
+function createGeminiProvider(settings) {
+  const { apiKey, systemPrompt, models } = settings;
+  const defaultModel = settings.model;
+  const allowedModels = new Set(models.map((item) => item.id));
+  function resolveModel(requested) {
+    return requested && allowedModels.has(requested) ? requested : defaultModel;
+  }
+  async function requestStream(input, signal) {
+    const model = resolveModel(input.model);
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":streamGenerateContent?alt=sse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: buildGeminiContents(input),
+        generationConfig: { temperature: 0.7 },
+      }),
+      signal,
+    });
+    if (!response.ok) throw await responseError(response);
+    return { response, model };
+  }
+  return {
+    id: "gemini",
+    listModels() { return models.map((item) => ({ ...item })); },
+    async complete(input, options = {}) {
+      let reply = "", model = resolveModel(input.model), usage;
+      for await (const chunk of this.stream(input, options)) {
+        if (chunk.model) model = chunk.model;
+        if (chunk.delta) reply += chunk.delta;
+        if (chunk.usage) usage = chunk.usage;
+      }
+      return { reply, model, usage };
+    },
+    async *stream(input, options = {}) {
+      const { response, model } = await requestStream(input, options.signal);
+      yield { model };
+      if (!response.body) throw new ChatProviderError("Gemini returned an empty response stream.", { status: 502 });
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+          let boundary = buffer.indexOf("\n\n");
+          while (boundary !== -1) {
+            const event = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            boundary = buffer.indexOf("\n\n");
+            const data = event.split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
+            if (!data) continue;
+            let payload;
+            try { payload = JSON.parse(data); } catch { continue; }
+            const parts = payload?.candidates?.[0]?.content?.parts;
+            if (Array.isArray(parts)) for (const part of parts) if (typeof part?.text === "string" && part.text) yield { delta: part.text };
+            if (payload?.usageMetadata) yield { usage: payload.usageMetadata };
+          }
+        }
+      } finally {
+        try { await reader.cancel(); } catch { /* Stream may already be closed. */ }
+      }
+      yield { done: true };
+    },
+  };
+}
+export function resolveProviderFromEnv() {
+  // Temporarily use the built-in demo response for all requests.
+  // API providers remain in this file but are disabled until explicitly re-enabled.
   return createGenericProvider();
 }
 

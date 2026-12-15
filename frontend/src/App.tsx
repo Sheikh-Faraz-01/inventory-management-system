@@ -8,6 +8,9 @@ import { useAuth } from "./context/AuthContext";
 import { useTheme } from "./context/ThemeContext";
 import { ChatWidget } from "./chatbot";
 
+// Use the configured tenant API URL, with the local backend as a development fallback.
+const CHAT_API_URL = `${(import.meta.env.VITE_TENANT_API_URL || "http://localhost:5001/api").replace(/\/+$/, "")}/chat`;
+
 function App() {
   const [activeTab, setActiveTab] = useState<"import" | "catalog">("import");
   const [userPopoverOpen, setUserPopoverOpen] = useState(false);
@@ -62,6 +65,7 @@ function App() {
         <AuthScreen />
         <ChatWidget
           config={{
+            apiUrl: CHAT_API_URL,
             title: "Inventory assistant",
             subtitle: "Ask anything",
             greeting: "Hi! I'm your inventory assistant. How can I help you today?",
@@ -149,6 +153,7 @@ function App() {
 
       <ChatWidget
         config={{
+          apiUrl: CHAT_API_URL,
           title: "Inventory assistant",
           subtitle: "Ask about products or imports",
           greeting: `Hi ${user.name.split(/\s+/)[0] || "there"}! I'm your inventory assistant. How can I help you today?`,
