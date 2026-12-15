@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import sadaHisabLogo from "../../assets/Sada Hisab Logo.png";
 import { formatTime } from "../utils";
 import type { ChatFeedback, ChatLabels, ChatMessage } from "../types";
 import { Markdown } from "../markdown/Markdown";
@@ -198,8 +199,12 @@ export function MessageItem({
 
   return (
     <div className="group flex items-start gap-2.5">
-      <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--cb-border)] bg-[var(--cb-surface)] text-[var(--cb-fg)]">
-        <Icon name="sparkle" className="size-4" />
+      <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full">
+        <img
+          src={sadaHisabLogo}
+          alt="Sada Hisab"
+          className="size-full object-contain"
+        />
       </div>
       <div className="min-w-0 flex-1">
         {editing ? (
