@@ -744,7 +744,9 @@ export function useChat(
             ...prev,
             threads: nextThreads,
             activeId,
-            drafts: { ...prev.drafts, [threadId]: undefined },
+            drafts: Object.fromEntries(
+              Object.entries(prev.drafts).filter(([id]) => id !== threadId),
+            ),
           };
         });
         return;
