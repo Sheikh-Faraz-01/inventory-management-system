@@ -46,9 +46,9 @@ export function MessageList({
   onDelete,
   onFeedback,
 }: MessageListProps) {
-  const lastAssistantId = [...messages]
+  const lastUserId = [...messages]
     .reverse()
-    .find((message) => message.role === "assistant")?.id;
+    .find((message) => message.role === "user")?.id;
 
   return (
     <div className="relative min-h-0 flex-1">
@@ -71,7 +71,7 @@ export function MessageList({
                   key={message.id}
                   message={message}
                   isUser={message.role === "user"}
-                  isLastAssistant={message.id === lastAssistantId}
+                  isLastUser={message.id === lastUserId}
                   isSending={isSending}
                   labels={labels}
                   renderMarkdown={renderMarkdown}

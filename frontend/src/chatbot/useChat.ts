@@ -679,11 +679,47 @@ export function useChat(
       const thread = stateRef.current.threads.find(
         (item) => item.id === threadId,
       );
-      const target = thread?.messages.find((item) => item.id === messageId);
-      if (target) revokeAttachments([target]);
-      pendingFilesRef.current.delete(messageId);
+      if (!thread) return;
+
+      const targetIndex = thread.messages.findIndex(
+        (item) => item.id === messageId,
+      );
+      if (targetIndex < 0) return;
+
+      const target = thread.messages[targetIndex];
+      const idsToDelete = new Set([messageId]);
+
+      // A user message owns the assistant reply immediately following it.
+      // Remove that reply as well, but never cross into the next user turn.
+      if (target.role === "user") {
+        for (let index = targetIndex + 1; index < thread.messages.length; index += 1) {
+          const message = thread.messages[index];
+          if (message.role === "user") break;
+          if (message.role === "assistant") {
+            idsToDelete.add(message.id);
+            break;
+          }
+        }
+      }
+
+      const deletedMessages = thread.messages.filter((item) =>
+        idsToDelete.has(item.id),
+      );
+
+      // If the deleted turn is currently generating a response, stop the
+      // request so its assistant message cannot reappear after deletion.
+      if (
+        abortRef.current?.threadId === threadId &&
+        deletedMessages.some((item) => item.id === abortRef.current?.messageId)
+      ) {
+        abortRef.current.controller.abort();
+      }
+
+      revokeAttachments(deletedMessages);
+      for (const id of idsToDelete) pendingFilesRef.current.delete(id);
+
       updateThreadMessages(threadId, (items) =>
-        items.filter((item) => item.id !== messageId),
+        items.filter((item) => !idsToDelete.has(item.id)),
       );
     },
     [revokeAttachments, updateThreadMessages],
